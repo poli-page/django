@@ -4,6 +4,11 @@ All notable changes to `django-poli-page` are documented here. Format follows [K
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-01
+
+### Changed
+- Requires the `poli-page` SDK 0.17 (`poli-page>=0.17,<0.18`) and passes the Poli Page API contract v0.17.0. The API now answers `API_KEY_EXPIRED` (401) for an expired key and `PROJECT_OUT_OF_SCOPE` (403) for a key that does not include the project; neither is retried. `INVALID_API_KEY` also covers a revoked key, a deleted environment and a disabled or deleted service account. The SDK raises these as a `PoliPageError` with that `code`, and the error handler middleware answers them like any other API error, so the package needs no code change.
+
 ## [0.15.0] - 2026-11-17
 
 ### Changed
@@ -59,7 +64,8 @@ First release on PyPI. It requires the `poli-page` SDK 0.13 and passes the Poli 
 ### Fixed
 - `pdf_response` / `pdf_stream_response`: the `Content-Disposition` filename is now escaped per RFC 6266 / RFC 9110 (`\` and `"` as quoted-pairs, ASCII fallback included) and stripped of control characters (CR/LF, TAB, DEL, C1), so a filename can no longer break the header or inject parameters.
 
-[Unreleased]: https://github.com/poli-page/django/compare/v0.15.0...HEAD
+[Unreleased]: https://github.com/poli-page/django/compare/v0.17.0...HEAD
+[0.17.0]: https://github.com/poli-page/django/compare/v0.15.0...v0.17.0
 [0.15.0]: https://github.com/poli-page/django/compare/v0.13.1...v0.15.0
 [0.13.1]: https://github.com/poli-page/django/compare/v0.13.0...v0.13.1
 [0.13.0]: https://github.com/poli-page/django/releases/tag/v0.13.0
