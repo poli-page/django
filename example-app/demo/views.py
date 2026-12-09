@@ -104,7 +104,7 @@ def _bad_request(message: str) -> JsonResponse:
 def document_thumbnails(request: HttpRequest, doc_id: str) -> JsonResponse:
     width = request.GET.get("width") or str(DEFAULT_THUMBNAIL_WIDTH)
     image_format = request.GET.get("format")
-    if not width.isdecimal() or int(width) not in THUMBNAIL_WIDTH_RANGE:
+    if not (width.isdecimal() and len(width) <= 4) or int(width) not in THUMBNAIL_WIDTH_RANGE:
         return _bad_request(
             f"width must be an integer from {THUMBNAIL_WIDTH_RANGE.start} "
             f"to {THUMBNAIL_WIDTH_RANGE.stop - 1}"
