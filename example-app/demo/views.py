@@ -6,10 +6,11 @@ One view per step of the nine-step demo contract in poli-page/django#2.
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Literal, cast
 
 from django.http import HttpRequest, HttpResponse, JsonResponse, StreamingHttpResponse
 from django.shortcuts import render
-from poli_page import RenderInput
+from poli_page import RenderInput, ThumbnailOptions
 from poli_page.fs import render_to_file as sdk_render_to_file
 
 from django_poli_page import client
@@ -20,11 +21,26 @@ from django_poli_page.http import (
     preview_response,
 )
 
-PROJECT_INPUT: RenderInput = {
-    "project": "getting-started",
-    "template": "welcome",
-    "data": {"name": "django-poli-page demo"},
-}
+DEFAULT_PROJECT = "getting-started"
+DEFAULT_TEMPLATE = "welcome"
+DEFAULT_NAME = "SDK Demo"
+
+THUMBNAIL_WIDTH_RANGE = range(64, 1201)
+THUMBNAIL_FORMATS = ("png", "jpeg", "webp")
+DEFAULT_THUMBNAIL_WIDTH = 240
+
+
+def _render_input(request: HttpRequest) -> RenderInput:
+    """The SDK input from the optional `project`, `template` and `name` query parameters.
+
+    A missing or blank parameter keeps its default.
+    """
+    query = request.GET
+    return {
+        "project": query.get("project") or DEFAULT_PROJECT,
+        "template": query.get("template") or DEFAULT_TEMPLATE,
+        "data": {"name": query.get("name") or DEFAULT_NAME},
+    }
 
 
 def dashboard(request: HttpRequest) -> HttpResponse:
@@ -34,7 +50,7 @@ def dashboard(request: HttpRequest) -> HttpResponse:
 
 # Step 1: render.pdf
 def render_pdf(request: HttpRequest) -> HttpResponse:
-    pdf = client.render.pdf(PROJECT_INPUT)
+    pdf = client.render.pdf(_render_input(request))
     return pdf_response(pdf, "welcome.pdf", as_attachment=False)
 
 
@@ -42,7 +58,7 @@ def render_pdf(request: HttpRequest) -> HttpResponse:
 # The SDK stream goes to the helper as is: the render and the download start in the
 # view, so an SDK error reaches the error handler instead of a committed 200 PDF.
 def render_stream(request: HttpRequest) -> StreamingHttpResponse:
-    stream = client.render.pdf_stream(PROJECT_INPUT)
+    stream = client.render.pdf_stream(_render_input(request))
     return pdf_stream_response(stream, "welcome-streamed.pdf", as_attachment=False)
 
 
@@ -50,13 +66,13 @@ def render_stream(request: HttpRequest) -> StreamingHttpResponse:
 def render_to_file(request: HttpRequest) -> JsonResponse:
     output = Path(__file__).resolve().parent.parent / "output" / "welcome.pdf"
     output.parent.mkdir(parents=True, exist_ok=True)
-    sdk_render_to_file(client, PROJECT_INPUT, output)
+    sdk_render_to_file(client, _render_input(request), output)
     return JsonResponse({"path": str(output), "size_bytes": output.stat().st_size})
 
 
 # Step 4: render.document
 def document_create(request: HttpRequest) -> JsonResponse:
-    descriptor = client.render.document(PROJECT_INPUT)
+    descriptor = client.render.document(_render_input(request))
     return JsonResponse(
         {
             "document_id": descriptor.document_id,
@@ -80,9 +96,25 @@ def document_handle(request: HttpRequest, doc_id: str) -> HttpResponse:
     return HttpResponse(status=405)
 
 
+def _bad_request(message: str) -> JsonResponse:
+    return JsonResponse({"error": message}, status=400)
+
+
 # Step 6: documents.thumbnails
 def document_thumbnails(request: HttpRequest, doc_id: str) -> JsonResponse:
-    thumbs = client.documents.thumbnails(doc_id, {"width": 240})
+    width = request.GET.get("width") or str(DEFAULT_THUMBNAIL_WIDTH)
+    image_format = request.GET.get("format")
+    if not (width.isdecimal() and len(width) <= 4) or int(width) not in THUMBNAIL_WIDTH_RANGE:
+        return _bad_request(
+            f"width must be an integer from {THUMBNAIL_WIDTH_RANGE.start} "
+            f"to {THUMBNAIL_WIDTH_RANGE.stop - 1}"
+        )
+    if image_format and image_format not in THUMBNAIL_FORMATS:
+        return _bad_request(f"format must be one of {', '.join(THUMBNAIL_FORMATS)}")
+    options: ThumbnailOptions = {"width": int(width)}
+    if image_format:
+        options["format"] = cast(Literal["png", "jpeg", "webp"], image_format)
+    thumbs = client.documents.thumbnails(doc_id, options)
     return JsonResponse(
         {
             "count": len(thumbs),

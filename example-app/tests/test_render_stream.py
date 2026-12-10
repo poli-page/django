@@ -4,54 +4,16 @@ from __future__ import annotations
 
 import base64
 import json
-from collections.abc import Mapping, Sequence
 from typing import Any
 
 import pytest
-from django.conf import settings
-from django.test import Client, override_settings
-from mock_api import MockServer
-
-TEST_API_KEY = "pp_sandbox_0123456789abcdef0123456789abcdef"
-PDF = b"%PDF-1.4\n%%EOF\n"
-
-DESCRIPTOR: dict[str, Any] = {
-    "apiKeyId": None,
-    "createdAt": "2026-09-29T09:45:22.000Z",
-    "diagnostics": [],
-    "documentId": "doc_abc123",
-    "environment": "sandbox",
-    "expiresAt": "2026-09-29T10:00:22.000Z",
-    "format": "A4",
-    "locale": None,
-    "metadata": {},
-    "organizationId": "org_xyz",
-    "orientation": "portrait",
-    "pageCount": 1,
-    "presignedPdfUrl": "{{mock}}/storage/doc_abc123.pdf",
-    "projectId": None,
-    "projectSlug": "getting-started",
-    "sizeBytes": len(PDF),
-    "templateId": None,
-    "templateSlug": "welcome",
-}
-
-
-def _get_stream(responses: Sequence[Mapping[str, Any]]) -> tuple[Any, bytes, MockServer]:
-    server = MockServer(responses)
-    try:
-        poli_page = {**settings.POLI_PAGE, "API_KEY": TEST_API_KEY, "BASE_URL": server.origin}
-        with override_settings(POLI_PAGE=poli_page):
-            response = Client(raise_request_exception=False).get("/render/stream")
-            body = response.getvalue()  # joins streaming_content for a streamed answer
-            response.close()
-    finally:
-        server.close()
-    return response, body, server
+from mock_api import DESCRIPTOR, PDF, request_django
 
 
 def test_streams_the_pdf() -> None:
-    response, body, server = _get_stream(
+    response, body, server = request_django(
+        "GET",
+        "/render/stream",
         [
             {"status": 200, "json": DESCRIPTOR},
             {
@@ -59,7 +21,7 @@ def test_streams_the_pdf() -> None:
                 "headers": {"content-type": "application/pdf"},
                 "base64": base64.b64encode(PDF).decode(),
             },
-        ]
+        ],
     )
 
     assert response.status_code == 200
@@ -123,7 +85,7 @@ def test_streams_the_pdf() -> None:
 def test_sdk_error_answers_the_error_handler_json(
     responses: list[dict[str, Any]], status: int, payload: dict[str, Any]
 ) -> None:
-    response, body, _ = _get_stream(responses)
+    response, body, _ = request_django("GET", "/render/stream", responses)
 
     assert response.status_code == status
     assert response["Content-Type"] == "application/json"

@@ -1,7 +1,9 @@
 """A local stand-in for the Poli Page API, for the example app's tests.
 
 `MockServer` answers a list of contract-style `responses` in order on 127.0.0.1 and
-records every request; `substitute` replaces the contract's placeholders.
+records every request; `substitute` replaces the contract's placeholders; `request_django`
+sends one request through Django's test client to a `MockServer`; `TEST_API_KEY`, `PDF` and
+`DESCRIPTOR` are the fixtures the tests share.
 """
 
 from __future__ import annotations
@@ -17,6 +19,36 @@ import time
 from collections.abc import Mapping, Sequence
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, cast
+
+from django.conf import settings
+from django.http import HttpResponseBase
+from django.test import Client, override_settings
+
+#: The app's key in every test: a well-formed sandbox key (`pp_sandbox_` + 32 hex).
+TEST_API_KEY = "pp_sandbox_0123456789abcdef0123456789abcdef"
+PDF = b"%PDF-1.4\n%%EOF\n"
+
+#: A render's document descriptor; `{{mock}}` is the mock server's origin.
+DESCRIPTOR: dict[str, Any] = {
+    "apiKeyId": None,
+    "createdAt": "2026-09-29T09:45:22.000Z",
+    "diagnostics": [],
+    "documentId": "doc_abc123",
+    "environment": "sandbox",
+    "expiresAt": "2026-09-29T10:00:22.000Z",
+    "format": "A4",
+    "locale": None,
+    "metadata": {},
+    "organizationId": "org_xyz",
+    "orientation": "portrait",
+    "pageCount": 1,
+    "presignedPdfUrl": "{{mock}}/storage/doc_abc123.pdf",
+    "projectId": None,
+    "projectSlug": "getting-started",
+    "sizeBytes": len(PDF),
+    "templateId": None,
+    "templateSlug": "welcome",
+}
 
 
 class ContractError(Exception):
@@ -58,13 +90,17 @@ def substitute(value: Any, mock: str) -> Any:
 
 
 class RecordedRequest:
-    __slots__ = ("headers", "method", "path")
+    __slots__ = ("body", "headers", "method", "path")
 
-    def __init__(self, method: str, path: str, headers: Mapping[str, str]) -> None:
+    def __init__(
+        self, method: str, path: str, headers: Mapping[str, str], body: bytes = b""
+    ) -> None:
         self.method = method
         self.path = path
         #: Lowercased header names.
         self.headers = headers
+        #: The raw request body (empty when the request has none).
+        self.body = body
 
 
 class MockServer:
@@ -115,10 +151,9 @@ class MockServer:
 
             def _handle_step(self) -> None:
                 length = int(self.headers.get("Content-Length") or 0)
-                if length:
-                    self.rfile.read(length)
+                body = self.rfile.read(length) if length else b""
                 headers = {name.lower(): value for name, value in self.headers.items()}
-                step = server._record(RecordedRequest(self.command, self.path, headers))
+                step = server._record(RecordedRequest(self.command, self.path, headers, body))
                 if step is None:
                     # More requests than the case has answers: make it visible in the diff.
                     self._answer({"status": 599, "json": {"error": "MOCK_EXHAUSTED"}})
@@ -160,3 +195,26 @@ class MockServer:
             do_DELETE = _handle
 
         return Handler
+
+
+def request_django(
+    method: str, url: str, responses: Sequence[Mapping[str, Any]]
+) -> tuple[HttpResponseBase, bytes, MockServer]:
+    """One request through Django's test client to a mock API answering `responses`.
+
+    Returns the response, its body (a streamed answer drained) and the server with its
+    recorded requests; a bad mock step raises here instead of showing up as a bad answer.
+    """
+    server = MockServer(responses)
+    try:
+        poli_page = {**settings.POLI_PAGE, "API_KEY": TEST_API_KEY, "BASE_URL": server.origin}
+        # Changing POLI_PAGE makes django-poli-page build its client from these settings.
+        with override_settings(POLI_PAGE=poli_page):
+            response = Client(raise_request_exception=False).generic(method, url)
+            body = response.getvalue()  # joins streaming_content for a streamed answer
+            response.close()
+    finally:
+        server.close()
+    if server.errors:
+        raise server.errors[0]
+    return response, body, server
