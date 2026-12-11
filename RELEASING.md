@@ -41,8 +41,8 @@ No repository secret is needed.
 
 ## Per release
 
-1. Bump `__version__` in `src/django_poli_page/_version.py` and the two `v…` labels in `example-app/demo/templates/demo/dashboard.html`.
-   - For a new minor `X.Y`: require `poli-page>=X.Y,<X.(Y+1)` in `pyproject.toml` and `example-app/pyproject.toml`, run `uv lock` in the repository root and in `example-app/`, pin the API contract's `vX.Y.Z` commit in `.github/workflows/ci.yml` and `release.yml`, update the compatibility table in `README.md`, and check it all with `uv run python scripts/check_release_versions.py X.Y.Z` (it needs network access to list the contract's tags).
+1. Bump `__version__` in `src/django_poli_page/_version.py`.
+   - For a new minor `X.Y`: the demo page's version comes from `example-app/demo/static/demo-manifest.json`, whose `version` must follow the locked `poli-page` SDK (`test_manifest_version_is_the_locked_package_version` enforces it); require `poli-page>=X.Y,<X.(Y+1)` in `pyproject.toml` and `example-app/pyproject.toml`, run `uv lock` in the repository root and in `example-app/`, pin the API contract's `vX.Y.Z` commit in `.github/workflows/ci.yml` and `release.yml`, update the compatibility table in `README.md`, and check it all with `uv run python scripts/check_release_versions.py X.Y.Z` (it needs network access to list the contract's tags).
 2. In `CHANGELOG.md`, move the `[Unreleased]` entries under `## [X.Y.Z] - YYYY-MM-DD`, leave an empty `## [Unreleased]` above it, and update the compare links at the bottom.
 3. Commit (`chore: release X.Y.Z`) through a pull request to `main`, and wait for CI to be green.
 4. Optional: rehearse with a manual run of the Release workflow (TestPyPI).

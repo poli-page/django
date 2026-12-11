@@ -1,9 +1,17 @@
-from django.urls import path
+from django.urls import path, re_path
+from django.views.static import serve
 
 from . import views
 
 urlpatterns = [
     path("", views.dashboard, name="dashboard"),
+    path("demo-manifest.json", views.demo_manifest, name="demo_manifest"),
+    re_path(
+        r"^poli-demo/(?P<path>.+)$",
+        serve,
+        {"document_root": views.KIT_DIR},
+        name="poli_demo",
+    ),
     # Render endpoints
     path("render/pdf", views.render_pdf, name="render_pdf"),
     path("render/stream", views.render_stream, name="render_stream"),
