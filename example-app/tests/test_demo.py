@@ -1,13 +1,25 @@
 """The demo routes read `project`, `template` and `name` (and the thumbnails `width`/`format`)
-from the query; a call without parameters keeps the default input."""
+from the query; a call without parameters keeps the default input.
+
+`/` answers the vendored `poli-demo/` page, `/demo-manifest.json` the manifest it reads: each
+manifest `code` is the handler's own source, `version` the locked SDK version, and the vendored
+files match their stamp.
+"""
 
 from __future__ import annotations
 
 import base64
+import hashlib
+import inspect
 import json
+import re
+import tomllib
+from pathlib import Path
 from typing import Any
 
 import pytest
+from django.test import Client
+from django.urls import resolve
 from mock_api import DESCRIPTOR, PDF, MockServer, request_django
 
 PDF_STEPS: list[dict[str, Any]] = [
@@ -139,3 +151,116 @@ def test_thumbnails_reject_an_invalid_width_or_format(query: str) -> None:
     assert response["Content-Type"] == "application/json"
     assert "error" in json.loads(body)
     assert server.requests == []
+
+
+APP_DIR = Path(__file__).resolve().parent.parent
+KIT_DIR = APP_DIR / "demo" / "static" / "poli-demo"
+MANIFEST_FILE = APP_DIR / "demo" / "static" / "demo-manifest.json"
+CALLS = json.loads(MANIFEST_FILE.read_text())["calls"]
+
+
+def _normalized(text: str) -> str:
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def _body(response: Any) -> bytes:
+    return b"".join(response.streaming_content) if response.streaming else bytes(response.content)
+
+
+def _manifest() -> dict[str, Any]:
+    manifest: dict[str, Any] = json.loads(_body(Client().get("/demo-manifest.json")))
+    return manifest
+
+
+def test_root_answers_the_kit_page() -> None:
+    response = Client().get("/")
+
+    assert response.status_code == 200
+    assert response["Content-Type"].startswith("text/html")
+    assert _body(response) == (KIT_DIR / "index.html").read_bytes()
+
+
+def test_kit_assets_are_served_under_poli_demo() -> None:
+    response = Client().get("/poli-demo/demo.js")
+
+    assert response.status_code == 200
+    assert _body(response) == (KIT_DIR / "demo.js").read_bytes()
+
+
+def test_manifest_answers_json_with_the_django_header() -> None:
+    response = Client().get("/demo-manifest.json")
+
+    assert response.status_code == 200
+    assert response["Content-Type"].startswith("application/json")
+    manifest = json.loads(_body(response))
+    assert manifest["framework"] == "Django"
+    assert manifest["package"] == "poli-page"
+    assert manifest["docs"] == "https://poli-page.github.io/django/"
+
+
+def test_manifest_version_is_the_locked_package_version() -> None:
+    lock = tomllib.loads((APP_DIR / "uv.lock").read_text())
+    locked = next(p["version"] for p in lock["package"] if p["name"] == "poli-page")
+
+    assert _manifest()["version"] == locked
+
+
+def test_manifest_lists_one_call_per_route() -> None:
+    calls = _manifest()["calls"]
+
+    assert [(c["group"], c["label"]) for c in calls] == [
+        ("Render", "PDF"),
+        ("Render", "Stream"),
+        ("Render", "File"),
+        ("Documents", "Store"),
+        ("Documents", "Get"),
+        ("Documents", "Preview"),
+        ("Documents", "Thumbnails"),
+        ("Documents", "Delete"),
+        ("Errors", "Not found"),
+    ]
+
+
+def test_manifest_flags_drive_the_stored_document_calls() -> None:
+    calls = {c["id"]: c for c in _manifest()["calls"]}
+
+    assert [i for i, c in calls.items() if c.get("storesDocument")] == ["document-store"]
+    assert [i for i, c in calls.items() if c.get("deletesDocument")] == ["document-delete"]
+    assert {i for i, c in calls.items() if c.get("needsDocument")} == {
+        "document-get",
+        "document-preview",
+        "document-thumbnails",
+        "document-delete",
+    }
+
+
+def _handler_source(call: dict[str, Any]) -> str:
+    """The source of the view that answers the call's route."""
+    path = call["route"].replace("{id}", "doc_abc123")
+    return inspect.getsource(resolve(path).func)
+
+
+@pytest.mark.parametrize("call", CALLS, ids=lambda c: c["id"])
+def test_manifest_code_is_verbatim_in_its_handler(call: dict[str, Any]) -> None:
+    assert _normalized(call["code"]) in _normalized(_handler_source(call))
+
+
+@pytest.mark.parametrize("call", CALLS, ids=lambda c: c["id"])
+def test_manifest_route_is_a_route_of_the_app(call: dict[str, Any]) -> None:
+    path = call["route"].replace("{id}", "doc_abc123")
+
+    assert resolve(path).route.replace("<str:doc_id>", "{id}") == call["route"].lstrip("/")
+
+
+def test_kit_files_match_their_stamp() -> None:
+    stamp = json.loads((KIT_DIR / "STAMP.json").read_text())
+
+    assert stamp["files"]
+    for name, sha256 in stamp["files"].items():
+        assert hashlib.sha256((KIT_DIR / name).read_bytes()).hexdigest() == sha256, name
+
+
+def test_store_answers_the_id_key_the_page_reads() -> None:
+    _, body, _ = request_django("POST", "/documents", [{"status": 200, "json": DESCRIPTOR}])
+
+    assert json.loads(body)["id"] == "doc_abc123"

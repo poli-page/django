@@ -1,4 +1,4 @@
-"""Demo views — one per SDK step + the / dashboard.
+"""Demo views — one per SDK step + the / demo page and its manifest.
 
 One view per step of the nine-step demo contract in poli-page/django#2.
 """
@@ -8,8 +8,13 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Literal, cast
 
-from django.http import HttpRequest, HttpResponse, JsonResponse, StreamingHttpResponse
-from django.shortcuts import render
+from django.http import (
+    FileResponse,
+    HttpRequest,
+    HttpResponse,
+    JsonResponse,
+    StreamingHttpResponse,
+)
 from poli_page import RenderInput, ThumbnailOptions
 from poli_page.fs import render_to_file as sdk_render_to_file
 
@@ -20,6 +25,9 @@ from django_poli_page.http import (
     pdf_stream_response,
     preview_response,
 )
+
+STATIC_DIR = Path(__file__).resolve().parent / "static"
+KIT_DIR = STATIC_DIR / "poli-demo"
 
 DEFAULT_PROJECT = "getting-started"
 DEFAULT_TEMPLATE = "welcome"
@@ -43,9 +51,16 @@ def _render_input(request: HttpRequest) -> RenderInput:
     }
 
 
-def dashboard(request: HttpRequest) -> HttpResponse:
-    """Interactive demo dashboard — one button per SDK feature."""
-    return render(request, "demo/dashboard.html")
+def dashboard(request: HttpRequest) -> FileResponse:
+    """The shared Poli Page demo page (vendored in `static/poli-demo/`)."""
+    return FileResponse((KIT_DIR / "index.html").open("rb"), content_type="text/html")
+
+
+def demo_manifest(request: HttpRequest) -> FileResponse:
+    """The manifest the demo page reads: its calls and, for each, the handler's code."""
+    return FileResponse(
+        (STATIC_DIR / "demo-manifest.json").open("rb"), content_type="application/json"
+    )
 
 
 # Step 1: render.pdf
@@ -75,6 +90,7 @@ def document_create(request: HttpRequest) -> JsonResponse:
     descriptor = client.render.document(_render_input(request))
     return JsonResponse(
         {
+            "id": descriptor.document_id,
             "document_id": descriptor.document_id,
             "page_count": descriptor.page_count,
             "size_bytes": descriptor.size_bytes,

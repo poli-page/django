@@ -14,13 +14,14 @@ export POLI_PAGE_API_KEY=pp_sandbox_your_key
 uv run python manage.py runserver
 ```
 
-Then open <http://localhost:8000/> — the interactive demo dashboard. One button per SDK feature, inline PDF and stored-HTML previews, JSON pretty-print.
+Then open <http://localhost:8000/> — the Poli Page demo explorer: pick a call, edit its fields, run it and see the handler's code and the result. The page is the vendored `demo/static/poli-demo/` kit (not edited here) and reads `GET /demo-manifest.json` (`demo/static/demo-manifest.json`), whose `code` for each call is the handler's own source, checked by `tests/test_demo.py`. `POST /documents` also answers the document id as `id`, the key the page reads to unlock the stored-document calls.
 
 ## Routes (demo steps 1–9)
 
 | Demo step | URL | View |
 |---|---|---|
 | (UI) | `GET /` | `dashboard` |
+| (UI) | `GET /demo-manifest.json` | `demo_manifest` |
 | 1. `render.pdf` | `GET /render/pdf` | `render_pdf` |
 | 2. `render.pdf_stream` | `GET /render/stream` | `render_stream` |
 | 3. `render_to_file` | `POST /render/file` | `render_to_file` |

@@ -1,0 +1,123 @@
+{
+  "framework": "Django",
+  "package": "poli-page",
+  "version": "0.17.0",
+  "docs": "https://poli-page.github.io/django/",
+  "calls": [
+    {
+      "id": "render-pdf",
+      "group": "Render",
+      "label": "PDF",
+      "call": "render.pdf",
+      "method": "GET",
+      "route": "/render/pdf",
+      "fields": [
+        "project",
+        "template",
+        "name"
+      ],
+      "code": "pdf = client.render.pdf(_render_input(request))\nreturn pdf_response(pdf, \"welcome.pdf\", as_attachment=False)"
+    },
+    {
+      "id": "render-stream",
+      "group": "Render",
+      "label": "Stream",
+      "call": "render.pdf_stream",
+      "method": "GET",
+      "route": "/render/stream",
+      "fields": [
+        "project",
+        "template",
+        "name"
+      ],
+      "code": "stream = client.render.pdf_stream(_render_input(request))\nreturn pdf_stream_response(stream, \"welcome-streamed.pdf\", as_attachment=False)"
+    },
+    {
+      "id": "render-file",
+      "group": "Render",
+      "label": "File",
+      "call": "render_to_file",
+      "method": "POST",
+      "route": "/render/file",
+      "fields": [
+        "project",
+        "template",
+        "name"
+      ],
+      "code": "output = Path(__file__).resolve().parent.parent / \"output\" / \"welcome.pdf\"\noutput.parent.mkdir(parents=True, exist_ok=True)\nsdk_render_to_file(client, _render_input(request), output)"
+    },
+    {
+      "id": "document-store",
+      "group": "Documents",
+      "label": "Store",
+      "call": "render.document",
+      "method": "POST",
+      "route": "/documents",
+      "fields": [
+        "project",
+        "template",
+        "name"
+      ],
+      "code": "descriptor = client.render.document(_render_input(request))\nreturn JsonResponse(\n    {\n        \"id\": descriptor.document_id,\n        \"document_id\": descriptor.document_id,\n        \"page_count\": descriptor.page_count,\n        \"size_bytes\": descriptor.size_bytes,\n        \"environment\": descriptor.environment,\n        \"expires_at\": descriptor.expires_at,\n        \"presigned_pdf_url\": descriptor.presigned_pdf_url,\n    }\n)",
+      "storesDocument": true
+    },
+    {
+      "id": "document-get",
+      "group": "Documents",
+      "label": "Get",
+      "call": "documents.get",
+      "method": "GET",
+      "route": "/documents/{id}",
+      "fields": [],
+      "code": "descriptor = client.documents.get(doc_id)\nreturn document_redirect_response(descriptor)",
+      "needsDocument": true
+    },
+    {
+      "id": "document-preview",
+      "group": "Documents",
+      "label": "Preview",
+      "call": "documents.preview",
+      "method": "GET",
+      "route": "/documents/{id}/preview",
+      "fields": [],
+      "code": "result = client.documents.preview(doc_id)\nreturn preview_response(result)",
+      "needsDocument": true
+    },
+    {
+      "id": "document-thumbnails",
+      "group": "Documents",
+      "label": "Thumbnails",
+      "call": "documents.thumbnails",
+      "method": "GET",
+      "route": "/documents/{id}/thumbnails",
+      "fields": [
+        "width",
+        "format"
+      ],
+      "code": "options: ThumbnailOptions = {\"width\": int(width)}\nif image_format:\n    options[\"format\"] = cast(Literal[\"png\", \"jpeg\", \"webp\"], image_format)\nthumbs = client.documents.thumbnails(doc_id, options)",
+      "needsDocument": true
+    },
+    {
+      "id": "document-delete",
+      "group": "Documents",
+      "label": "Delete",
+      "call": "documents.delete",
+      "method": "DELETE",
+      "route": "/documents/{id}",
+      "fields": [],
+      "code": "client.documents.delete(doc_id)\nreturn HttpResponse(status=204)",
+      "needsDocument": true,
+      "deletesDocument": true
+    },
+    {
+      "id": "error-not-found",
+      "group": "Errors",
+      "label": "Not found",
+      "call": "render.pdf",
+      "method": "GET",
+      "route": "/errors/not-found",
+      "fields": [],
+      "code": "pdf = client.render.pdf(\n    {\n        \"project\": \"getting-started\",\n        \"template\": \"does-not-exist\",\n        \"data\": {},\n    }\n)\nreturn pdf_response(pdf, \"does-not-exist.pdf\", as_attachment=False)"
+    }
+  ]
+}
