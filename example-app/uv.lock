@@ -48,44 +48,23 @@ wheels = [
 
 [[package]]
 name = "django"
-version = "5.2.19"
+version = "5.2.20"
 source = { registry = "https://pypi.org/simple" }
-resolution-markers = [
-    "python_full_version < '3.12'",
-]
 dependencies = [
     { name = "asgiref" },
     { name = "sqlparse" },
     { name = "tzdata", marker = "sys_platform == 'win32'" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/02/29/a487a108caa76430c8b616aa90a6d09cf431306112c14093e6f0a7454e17/django-5.2.19.tar.gz", hash = "sha256:ad03d8abc51dbff95ebf34b27123cf0c26a3b62db7ba0cd520783686362533d1", size = 10969285, upload-time = "2026-11-03T15:22:09.468Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/f3/8d/6acf296dc3bbc421d0f6b763aea6921083ae531e1c9a2b6840c1c8f3ce21/django-5.2.20.tar.gz", hash = "sha256:37a2895b4039ad388ffc8fb62603aba497b0c2fe884eb40ead3e8ad7a3ccad57", size = 10975285, upload-time = "2026-12-02T12:55:10.943Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/3c/fb/65b4e897d1268288a46457493d9aec6541be8be08e0093a93cc101c03ab2/django-5.2.19-py3-none-any.whl", hash = "sha256:5965d974a5218a2b68a11dd1276434707f23886525c23f0598eccedaf4f4ca00", size = 8319631, upload-time = "2026-11-03T15:22:03.67Z" },
-]
-
-[[package]]
-name = "django"
-version = "6.1.3"
-source = { registry = "https://pypi.org/simple" }
-resolution-markers = [
-    "python_full_version >= '3.12'",
-]
-dependencies = [
-    { name = "asgiref" },
-    { name = "sqlparse" },
-    { name = "tzdata", marker = "sys_platform == 'win32'" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/55/79/49a609ea76ec51404b482932e33f1e6858946b920232c11b11a25bea3032/django-6.1.3.tar.gz", hash = "sha256:b5d2d9e35295065d13b1927b3f19a59bd119f737aa6299def14ccca1ae3c8c0d", size = 11306257, upload-time = "2026-11-03T15:21:26.142Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/77/f2/adbe0352c6673f7b608724be5f69962c80ba1d06f8ed60fa4bfbec258b08/django-6.1.3-py3-none-any.whl", hash = "sha256:a0530e3fdac55d34ccc5893c36f6c57d7a7083064f3d414537e51473648b3290", size = 8424610, upload-time = "2026-11-03T15:21:19.64Z" },
+    { url = "https://files.pythonhosted.org/packages/57/23/f91e3911198229e639be6984c690dba7aef21c05f72390ebc5d517c01f8b/django-5.2.20-py3-none-any.whl", hash = "sha256:3b06f7a4843dea6bc14e33daf2044a40dc6df8c2105765ea03a29c64b61be0e0", size = 8320051, upload-time = "2026-12-02T12:55:05.219Z" },
 ]
 
 [[package]]
 name = "django-poli-page"
 source = { editable = "../" }
 dependencies = [
-    { name = "django", version = "5.2.19", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
-    { name = "django", version = "6.1.3", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
+    { name = "django" },
     { name = "poli-page" },
 ]
 
@@ -96,7 +75,7 @@ requires-dist = [
     { name = "django-stubs", extras = ["compatible-mypy"], marker = "extra == 'dev'", specifier = ">=5.0" },
     { name = "mypy", marker = "extra == 'dev'", specifier = ">=1.10" },
     { name = "packaging", marker = "extra == 'dev'", specifier = ">=24" },
-    { name = "poli-page", specifier = ">=0.17,<0.18" },
+    { name = "poli-page", specifier = ">=0.17,<0.20" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=8" },
     { name = "pytest-cov", marker = "extra == 'dev'", specifier = ">=5" },
     { name = "pytest-django", marker = "extra == 'dev'", specifier = ">=4.8" },
@@ -112,8 +91,7 @@ name = "django-poli-page-example"
 version = "0.0.0"
 source = { virtual = "." }
 dependencies = [
-    { name = "django", version = "5.2.19", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
-    { name = "django", version = "6.1.3", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
+    { name = "django" },
     { name = "django-poli-page" },
     { name = "poli-page" },
 ]
@@ -128,7 +106,7 @@ dev = [
 requires-dist = [
     { name = "django", specifier = ">=5.0" },
     { name = "django-poli-page", editable = "../" },
-    { name = "poli-page", specifier = ">=0.17,<0.18" },
+    { name = "poli-page", specifier = ">=0.17,<0.20" },
 ]
 
 [package.metadata.requires-dev]
@@ -212,14 +190,14 @@ wheels = [
 
 [[package]]
 name = "poli-page"
-version = "0.17.0"
+version = "0.19.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "httpx" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/c3/14/04e8ccdef3c347568dceddb19f7331e64d173169c421a5b91b514944310f/poli_page-0.17.0.tar.gz", hash = "sha256:07cd705e083cd23d2e4b49194c6eac77b91f0c9a66845a78aad66412d6335632", size = 123328, upload-time = "2026-12-01T18:48:12.623Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/48/9f/323bab3641f06a7076262f0c4428918d0c732974199ef99d6d4f4ea20555/poli_page-0.19.0.tar.gz", hash = "sha256:a3bbe10f6dcafcd9a4ec4efe404c70161011bdb315ffd6cfd0056d286aaa086e", size = 135516, upload-time = "2026-12-05T17:55:52.167Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/f2/a0/3b80da3fe6dc491de59712241704c189055d078ed4f4adaffaa79b27e8f2/poli_page-0.17.0-py3-none-any.whl", hash = "sha256:c093279d0deb941be748f2d7fe1532ed3684c6f202725c83ab7f6bf38f942c53", size = 42829, upload-time = "2026-12-01T18:48:11.404Z" },
+    { url = "https://files.pythonhosted.org/packages/86/59/ce874299bfcc73a46db256e231e51abafc6e35d2de23e9e1db17be1afdb0/poli_page-0.19.0-py3-none-any.whl", hash = "sha256:18b93ead81a3fa7e74d517e30095900e81e8da7345044529ad7aa754a4cc5ab2", size = 46491, upload-time = "2026-12-05T17:55:51.007Z" },
 ]
 
 [[package]]

@@ -31,7 +31,7 @@ classifiers = [
 ]
 dependencies = [
     "django>=4.2",
-    "poli-page>=0.17,<0.18",
+    "poli-page>=0.17,<0.20",
 ]
 
 [project.optional-dependencies]
