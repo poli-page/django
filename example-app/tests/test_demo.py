@@ -264,3 +264,13 @@ def test_store_answers_the_id_key_the_page_reads() -> None:
     _, body, _ = request_django("POST", "/documents", [{"status": 200, "json": DESCRIPTOR}])
 
     assert json.loads(body)["id"] == "doc_abc123"
+
+
+def test_thumbnails_answer_the_keys_the_page_reads() -> None:
+    _, body, _ = request_django(
+        "GET", "/documents/doc_abc123/thumbnails", [{"status": 200, "json": THUMBNAILS}]
+    )
+
+    thumbnail = json.loads(body)["thumbnails"][0]
+    assert thumbnail["data"] == thumbnail["base64"] == "AAAA"
+    assert thumbnail["contentType"] == thumbnail["content_type"] == "image/webp"

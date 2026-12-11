@@ -141,6 +141,9 @@ def document_thumbnails(request: HttpRequest, doc_id: str) -> JsonResponse:
                     "height": t.height,
                     "content_type": t.content_type,
                     "base64": t.data,
+                    # The demo page reads these two keys.
+                    "contentType": t.content_type,
+                    "data": t.data,
                 }
                 for t in thumbs
             ],
