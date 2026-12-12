@@ -9,6 +9,7 @@ import {
   enforcePageShape,
   canonicalSlugs,
 } from './src/preset/index.js';
+import { withTheme } from './src/preset/theme/with-theme.js';
 
 // The preset lives at docs/src/preset/. It's vendored from the
 // sdk-docs-preset reference repo; see docs/src/preset/README.md.
@@ -26,6 +27,8 @@ const lint = [enforcePageShape, [canonicalSlugs, { profile: 'integration' }]];
 export default defineConfig({
   site: 'https://poli-page.github.io',
   base: '/django',
+  // The site has no home page: `/` opens the Install page.
+  redirects: { '/': '/django/getting-started/install/' },
   vite: {
     resolve: {
       alias: { '@preset': presetRoot },
@@ -36,13 +39,15 @@ export default defineConfig({
   },
   integrations: [
     starlight(
-      polipagePreset({
-        profile: 'integration',
-        framework: 'Django',
-        repo: 'poli-page/django',
-      }),
+      withTheme(
+        polipagePreset({
+          profile: 'integration',
+          framework: 'Django',
+          repo: 'poli-page/django',
+        }),
+      ),
     ),
     // After starlight(), so Starlight uses this mdx() instead of its own.
-    mdx({ optimize: true, remarkPlugins: lint }),
+    mdx({ optimize: true, gfm: true, remarkPlugins: lint }),
   ],
 });
