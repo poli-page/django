@@ -7,10 +7,9 @@ requires the poli-page SDK 0.N.x. This script:
 
 - fails unless pyproject.toml and example-app/pyproject.toml require poli-page as
   `>=X.Y,<X.(Y+1)` (or `>=X.Y.Z,<X.(Y+1)`) with the release's major.minor;
-- reads the contract commit pinned in .github/workflows/ci.yml (never its `# vX.Y.Z`
-  comment), checks that every workflow pins that same commit, lists the contract
-  repository's tags, and fails unless that commit carries a stable tag vX.Y.Z with the
-  release's major.minor.
+- reads the contract commit pinned in api-contract.pin (never its `vX.Y.Z` label), lists
+  the contract repository's tags, and fails unless that commit carries a stable tag vX.Y.Z
+  with the release's major.minor.
 
 Patch numbers are free. Run by the Release workflow. API_CONTRACT_REMOTE overrides the
 contract repository (to check against a local one).
@@ -32,17 +31,11 @@ from packaging.version import InvalidVersion, Version
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 MANIFESTS = ("pyproject.toml", "example-app/pyproject.toml")
-WORKFLOWS = REPO_ROOT / ".github" / "workflows"
-PINNING_WORKFLOW = WORKFLOWS / "ci.yml"
 DEFAULT_REMOTE = "https://github.com/poli-page/api-contract.git"
 SDK = "poli-page"
 
-# `uses: poli-page/api-contract@<ref>`, bare or in single or double quotes, on a line that
-# is not a YAML comment.
-_PIN = re.compile(r"""^\s*(?:-\s+)?uses:\s*(["']?)poli-page/api-contract@([^\s"'#]+)\1(?:\s|$)""")
-# Any `uses:` line that names the contract action, read or not by `_PIN`.
-_MENTION = re.compile(r"uses:.*poli-page/api-contract@")
-_SHA = re.compile(r"[0-9a-f]{40}")
+# The first line of api-contract.pin, read by every workflow that runs the contract.
+_PIN = re.compile(r"([0-9a-f]{40}) v[0-9][0-9A-Za-z.-]*")
 # SemVer numbers: no leading zeros (`v00.13.0` is not a stable tag).
 _STABLE_TAG = re.compile(r"v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)")
 
@@ -143,23 +136,13 @@ def check_sdk(version: str, minor: tuple[int, int]) -> None:
 
 
 def pinned_contract_sha() -> str:
-    """The contract commit ci.yml pins; every workflow must pin that same commit."""
-    pins = _pins(PINNING_WORKFLOW)
-    if not pins:
-        raise CheckError("no poli-page/api-contract pin found in .github/workflows/ci.yml")
-    sha = pins[0]
-    for workflow in sorted(WORKFLOWS.glob("*.y*ml")):
-        for pin in _pins(workflow):
-            if not _SHA.fullmatch(pin):
-                raise CheckError(
-                    f"{workflow.name} pins the API contract at '{pin}': pin a 40-hex commit SHA"
-                )
-            if pin != sha:
-                raise CheckError(
-                    f"{workflow.name} pins the API contract {pin[:8]}, but ci.yml pins "
-                    f"{sha[:8]}: pin the same commit in both"
-                )
-    return sha
+    """The contract commit api-contract.pin names: its first line is "<40-hex commit> vX.Y.Z"."""
+    pin = REPO_ROOT / "api-contract.pin"
+    lines = pin.read_text(encoding="utf-8").splitlines() if pin.is_file() else []
+    match = _PIN.fullmatch(lines[0]) if lines else None
+    if match is None:
+        raise CheckError("api-contract.pin: the first line must be '<40-hex commit> vX.Y.Z'")
+    return match.group(1)
 
 
 def check_contract(version: str, minor: tuple[int, int], ls_remote: str, sha: str) -> None:
@@ -208,22 +191,6 @@ def main(argv: list[str]) -> int:
         print(f"check-release-versions: {exc}", file=sys.stderr)
         return 1
     return 0
-
-
-def _pins(workflow: Path) -> list[str]:
-    """The contract refs a workflow pins; a `uses:` line naming the contract in any other shape
-    fails, so that no pin goes unchecked."""
-    pins: list[str] = []
-    for number, line in enumerate(workflow.read_text(encoding="utf-8").splitlines(), 1):
-        if line.lstrip().startswith("#") or not _MENTION.search(line):
-            continue
-        match = _PIN.match(line)
-        if match is None:
-            raise CheckError(
-                f"{workflow.name}:{number}: cannot read the API contract pin: '{line.strip()}'"
-            )
-        pins.append(match.group(2))
-    return pins
 
 
 def _plain_release(specifier: Specifier) -> tuple[int, ...] | None:
