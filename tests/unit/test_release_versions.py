@@ -140,14 +140,6 @@ def test_contract_with_only_a_prerelease_tag_fails() -> None:
 # ---------------------------------------------------------------------------
 
 
-def _workflow(sha_or_ref: str, comment: str = "v0.13.0") -> str:
-    return (
-        "jobs:\n  test:\n    steps:\n"
-        "      # uses: poli-page/api-contract@not-this-one\n"
-        f"      - uses: poli-page/api-contract@{sha_or_ref} # {comment}\n"
-    )
-
-
 def _manifest(requirement: str) -> str:
     return f'[project]\nname = "x"\ndependencies = ["django>=4.2", "{requirement}"]\n'
 
@@ -155,15 +147,10 @@ def _manifest(requirement: str) -> str:
 @pytest.fixture
 def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     (tmp_path / "example-app").mkdir()
-    (tmp_path / ".github" / "workflows").mkdir(parents=True)
     (tmp_path / "pyproject.toml").write_text(_manifest("poli-page>=0.13,<0.14"))
     (tmp_path / "example-app" / "pyproject.toml").write_text(_manifest("poli-page>=0.13,<0.14"))
-    (tmp_path / ".github" / "workflows" / "ci.yml").write_text(_workflow(SHA))
-    (tmp_path / ".github" / "workflows" / "release.yml").write_text(_workflow(SHA))
-    workflows = tmp_path / ".github" / "workflows"
+    (tmp_path / "api-contract.pin").write_text(f"{SHA} v0.13.0\n")
     monkeypatch.setattr(crv, "REPO_ROOT", tmp_path)
-    monkeypatch.setattr(crv, "WORKFLOWS", workflows)
-    monkeypatch.setattr(crv, "PINNING_WORKFLOW", workflows / "ci.yml")
     tags = f"{'b' * 40}\trefs/tags/v0.13.0\n{SHA}\trefs/tags/v0.13.0^{{}}\n"
     tags += f"{OTHER_SHA}\trefs/tags/v0.12.0^{{}}\n"
     monkeypatch.setattr(crv, "list_contract_tags", lambda remote: tags)
@@ -210,11 +197,8 @@ def test_main_refuses_a_missing_requirement(repo: Path, capsys: pytest.CaptureFi
     assert "pyproject.toml does not require poli-page" in _fails(capsys, ["v0.13.0"])
 
 
-def test_main_does_not_trust_the_pin_comment(
-    repo: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    for name in ("ci.yml", "release.yml"):
-        (repo / ".github" / "workflows" / name).write_text(_workflow(OTHER_SHA, "v0.13.0"))
+def test_main_does_not_trust_the_pin_label(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    (repo / "api-contract.pin").write_text(f"{OTHER_SHA} v0.13.0\n")
 
     assert _fails(capsys, ["v0.13.0"]) == (
         "check-release-versions: release v0.13.0 and the pinned API contract v0.12.0 "
@@ -222,23 +206,31 @@ def test_main_does_not_trust_the_pin_comment(
     )
 
 
-def test_main_refuses_another_pin_in_the_release_workflow(
-    repo: Path, capsys: pytest.CaptureFixture[str]
+@pytest.mark.parametrize(
+    "content",
+    [
+        "",
+        "\n",
+        "v0.13.0\n",
+        f"{SHA}\n",
+        f"{SHA} 0.13.0\n",
+        f"{SHA[:12]} v0.13.0\n",
+        f"{SHA} v0.13.0 x\n",
+    ],
+    ids=["empty", "blank", "tag-only", "sha-only", "no-v", "short-sha", "trailing"],
+)
+def test_main_refuses_a_pin_it_cannot_read(
+    repo: Path, capsys: pytest.CaptureFixture[str], content: str
 ) -> None:
-    (repo / ".github" / "workflows" / "release.yml").write_text(_workflow(OTHER_SHA))
+    (repo / "api-contract.pin").write_text(content)
 
-    assert _fails(capsys, ["v0.13.0"]) == (
-        "check-release-versions: release.yml pins the API contract 0eba96c1, but ci.yml pins "
-        "1f705b3c: pin the same commit in both"
-    )
+    assert "api-contract.pin: the first line must be" in _fails(capsys, ["v0.13.0"])
 
 
-def test_main_refuses_a_pin_that_is_not_a_sha(
-    repo: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    (repo / ".github" / "workflows" / "release.yml").write_text(_workflow("v0.13.0"))
+def test_main_refuses_a_missing_pin(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    (repo / "api-contract.pin").unlink()
 
-    assert "release.yml pins the API contract at 'v0.13.0'" in _fails(capsys, ["v0.13.0"])
+    assert "api-contract.pin: the first line must be" in _fails(capsys, ["v0.13.0"])
 
 
 def test_main_refuses_a_tag_of_another_minor(
@@ -252,47 +244,3 @@ def test_the_repository_requires_the_sdk_of_its_own_minor(
 ) -> None:
     # The real manifests, against _version.py: they move together.
     crv.check_sdk(__version__, crv.release_minor(__version__))
-
-
-@pytest.mark.parametrize(
-    "line",
-    [
-        f'      - uses: "poli-page/api-contract@{OTHER_SHA}" # v0.13.0\n',
-        f"      - uses: 'poli-page/api-contract@{OTHER_SHA}'\n",
-        f"        uses: poli-page/api-contract@{OTHER_SHA}\n",
-    ],
-    ids=["double-quoted", "single-quoted", "bare"],
-)
-def test_main_reads_a_quoted_pin_in_the_release_workflow(
-    repo: Path, capsys: pytest.CaptureFixture[str], line: str
-) -> None:
-    (repo / ".github" / "workflows" / "release.yml").write_text(f"jobs:\n  x:\n    steps:\n{line}")
-
-    assert "release.yml pins the API contract 0eba96c1, but ci.yml pins 1f705b3c" in _fails(
-        capsys, ["v0.13.0"]
-    )
-
-
-def test_main_reads_a_quoted_pin_in_ci(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    for name in ("ci.yml", "release.yml"):
-        (repo / ".github" / "workflows" / name).write_text(
-            f'jobs:\n  x:\n    steps:\n      - uses: "poli-page/api-contract@{SHA}"\n'
-        )
-
-    assert crv.main(["v0.13.0"]) == 0
-
-
-@pytest.mark.parametrize(
-    "line",
-    [
-        f"      - uses: \"poli-page/api-contract@{OTHER_SHA}'\n",
-        f"      - {{ uses: poli-page/api-contract@{OTHER_SHA} }}\n",
-    ],
-    ids=["mismatched-quotes", "flow-mapping"],
-)
-def test_main_refuses_a_pin_it_cannot_read(
-    repo: Path, capsys: pytest.CaptureFixture[str], line: str
-) -> None:
-    (repo / ".github" / "workflows" / "release.yml").write_text(f"jobs:\n  x:\n    steps:\n{line}")
-
-    assert "release.yml:4: cannot read the API contract pin" in _fails(capsys, ["v0.13.0"])
