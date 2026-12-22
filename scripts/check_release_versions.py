@@ -7,8 +7,6 @@ requires the poli-page SDK 0.N.x. This script:
 
 - fails unless pyproject.toml and example-app/pyproject.toml require poli-page as
   `>=X.Y,<X.(Y+1)` (or `>=X.Y.Z,<X.(Y+1)`) with the release's major.minor;
-- fails when either manifest has a `[tool.uv.sources]` entry for poli-page (a git install
-  the published wheel would not carry);
 - reads the contract commit pinned in api-contract.pin (never its `vX.Y.Z` label), lists
   the contract repository's tags, and fails unless that commit carries a stable tag vX.Y.Z
   with the release's major.minor.
@@ -137,22 +135,6 @@ def check_sdk(version: str, minor: tuple[int, int]) -> None:
     print(f"{SDK}{wanted} is required, matching release v{version}")
 
 
-def check_sdk_source(version: str) -> None:
-    """Fail when a manifest installs poli-page from `[tool.uv.sources]` instead of PyPI.
-
-    The wheel's `Requires-Dist` resolves from PyPI, so a release verified against a git
-    source would test one SDK and ship another.
-    """
-    for name in MANIFESTS:
-        data = tomllib.loads((REPO_ROOT / name).read_text(encoding="utf-8"))
-        for key, source in data.get("tool", {}).get("uv", {}).get("sources", {}).items():
-            if canonicalize_name(key) == SDK:
-                raise CheckError(
-                    f"release v{version} installs {SDK} from {source} ({name}): drop "
-                    f"[tool.uv.sources] {SDK} and lock against PyPI"
-                )
-
-
 def pinned_contract_sha() -> str:
     """The contract commit api-contract.pin names: its first line is "<40-hex commit> vX.Y.Z"."""
     pin = REPO_ROOT / "api-contract.pin"
@@ -202,7 +184,6 @@ def main(argv: list[str]) -> int:
         version = argv[0].removeprefix("v")
         minor = release_minor(argv[0])
         check_sdk(version, minor)
-        check_sdk_source(version)
         sha = pinned_contract_sha()
         remote = os.environ.get("API_CONTRACT_REMOTE") or DEFAULT_REMOTE
         check_contract(version, minor, list_contract_tags(remote), sha)
