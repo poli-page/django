@@ -153,6 +153,150 @@ def test_thumbnails_reject_an_invalid_width_or_format(query: str) -> None:
     assert server.requests == []
 
 
+SHA256 = "ab" * 32
+PROOF: dict[str, Any] = {
+    "jws": "a.b.c",
+    "proof": {
+        "document": {
+            "createdAt": "2026-09-29T09:45:22.000Z",
+            "environment": "sandbox",
+            "format": "A4",
+            "id": "doc_abc123",
+            "organizationId": "org_xyz",
+            "pageCount": 1,
+            "projectId": None,
+            "projectSlug": "billing",
+            "sizeBytes": 15,
+            "state": "available",
+            "templateSlug": "invoice",
+        },
+        "engineVersion": "0.18.0",
+        "hashes": {"bundleHash": None, "dataSha256": "cd" * 32, "pdfSha256": SHA256},
+        "iat": 1,
+        "iss": "https://api.poli.page",
+        "type": "poli-page.document-proof",
+        "version": 1,
+    },
+}
+VERIFY: dict[str, Any] = {
+    "matches": [
+        {
+            "createdAt": "2026-09-29T09:45:22.000Z",
+            "documentId": "doc_abc123",
+            "environment": "sandbox",
+            "projectSlug": "billing",
+            "state": "available",
+            "templateSlug": "invoice",
+        }
+    ]
+}
+IDENTITY: dict[str, Any] = {
+    "auth": {
+        "environment": "sandbox",
+        "expiresAt": None,
+        "keyType": "standard",
+        "mode": "api-key",
+        "projects": None,
+        "role": None,
+        "serviceAccount": None,
+    },
+    "key": {
+        "createdAt": "2026-09-29T10:00:00.000Z",
+        "id": "key_1",
+        "lastUsedAt": None,
+        "name": "Billing service",
+        "prefix": "pp_sandbox_",
+        "preview": "pp_sandbox_3f9a...d7e8",
+    },
+    "org": {
+        "id": "org_xyz",
+        "lifecycleStatus": "active",
+        "name": "Acme",
+        "slug": "acme",
+        "tier": "pro",
+    },
+    "user": None,
+}
+
+
+def test_render_preview_answers_the_html_of_the_default_input() -> None:
+    response, body, server = request_django(
+        "GET",
+        "/render/preview",
+        [
+            {
+                "status": 200,
+                "headers": {
+                    "content-type": "text/html; charset=utf-8",
+                    "x-document-page-count": "1",
+                },
+                "text": "<html><body>preview</body></html>",
+            }
+        ],
+    )
+
+    assert response.status_code == 200
+    assert response["Content-Type"].startswith("text/html")
+    assert body == b"<html><body>preview</body></html>"
+    assert server.requests[0].path == "/v1/preview"
+    assert _sent(server) == DEFAULT_INPUT
+
+
+def test_the_proof_route_answers_the_proof_and_its_jws() -> None:
+    response, body, server = request_django(
+        "GET", "/documents/doc_abc123/proof", [{"status": 200, "json": PROOF}]
+    )
+
+    assert response.status_code == 200
+    assert server.requests[0].path == "/v1/documents/doc_abc123/proof"
+    answer = json.loads(body)
+    assert answer["jws"] == "a.b.c"
+    assert answer["proof"]["document"]["id"] == "doc_abc123"
+    assert answer["proof"]["hashes"]["pdf_sha256"] == SHA256
+
+
+def test_the_verify_route_looks_up_the_hash_of_the_stored_pdf() -> None:
+    response, body, server = request_django(
+        "GET",
+        "/documents/doc_abc123/verify",
+        [
+            {"status": 200, "json": {**DESCRIPTOR, "sha256": SHA256}},
+            {"status": 200, "json": VERIFY},
+        ],
+    )
+
+    assert response.status_code == 200
+    assert [(r.method, r.path) for r in server.requests] == [
+        ("GET", "/v1/documents/doc_abc123"),
+        ("POST", "/v1/integrity/verify"),
+    ]
+    assert json.loads(server.requests[1].body) == {"sha256": SHA256}
+    [match] = json.loads(body)["matches"]
+    assert match["document_id"] == "doc_abc123"
+    assert match["state"] == "available"
+
+
+def test_the_verify_route_answers_409_for_a_document_without_a_hash() -> None:
+    response, body, server = request_django(
+        "GET", "/documents/doc_abc123/verify", [{"status": 200, "json": DESCRIPTOR}]
+    )
+
+    assert response.status_code == 409
+    assert response["Content-Type"] == "application/json"
+    assert json.loads(body) == {"error": "The API did not send a SHA-256 for this document."}
+    assert len(server.requests) == 1
+
+
+def test_the_me_route_answers_the_identity_of_the_key() -> None:
+    response, body, server = request_django("GET", "/me", [{"status": 200, "json": IDENTITY}])
+
+    assert response.status_code == 200
+    assert server.requests[0].path == "/v1/me"
+    answer = json.loads(body)
+    assert answer["org"]["slug"] == "acme"
+    assert answer["key"]["preview"] == "pp_sandbox_3f9a...d7e8"
+
+
 APP_DIR = Path(__file__).resolve().parent.parent
 KIT_DIR = APP_DIR / "demo" / "static" / "poli-demo"
 MANIFEST_FILE = APP_DIR / "demo" / "static" / "demo-manifest.json"
@@ -211,11 +355,15 @@ def test_manifest_lists_one_call_per_route() -> None:
     assert [(c["group"], c["label"]) for c in calls] == [
         ("Render", "PDF"),
         ("Render", "Stream"),
+        ("Render", "Preview"),
         ("Render", "File"),
         ("Documents", "Store"),
         ("Documents", "Get"),
         ("Documents", "Preview"),
         ("Documents", "Thumbnails"),
+        ("Documents", "Proof"),
+        ("Documents", "Verify"),
+        ("Documents", "Who am I"),
         ("Documents", "Delete"),
         ("Errors", "Not found"),
     ]
@@ -230,6 +378,8 @@ def test_manifest_flags_drive_the_stored_document_calls() -> None:
         "document-get",
         "document-preview",
         "document-thumbnails",
+        "document-proof",
+        "document-verify",
         "document-delete",
     }
 

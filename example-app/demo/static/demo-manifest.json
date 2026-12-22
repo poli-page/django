@@ -1,7 +1,7 @@
 {
   "framework": "Django",
   "package": "poli-page",
-  "version": "0.17.0",
+  "version": "0.19.0",
   "docs": "https://poli-page.github.io/django/",
   "calls": [
     {
@@ -31,6 +31,20 @@
         "name"
       ],
       "code": "stream = client.render.pdf_stream(_render_input(request))\nreturn pdf_stream_response(stream, \"welcome-streamed.pdf\", as_attachment=False)"
+    },
+    {
+      "id": "render-preview",
+      "group": "Render",
+      "label": "Preview",
+      "call": "render.preview",
+      "method": "GET",
+      "route": "/render/preview",
+      "fields": [
+        "project",
+        "template",
+        "name"
+      ],
+      "code": "preview = client.render.preview(_render_input(request))\nreturn preview_response(preview)"
     },
     {
       "id": "render-file",
@@ -96,6 +110,38 @@
       ],
       "code": "options: ThumbnailOptions = {\"width\": int(width)}\nif image_format:\n    options[\"format\"] = cast(Literal[\"png\", \"jpeg\", \"webp\"], image_format)\nthumbs = client.documents.thumbnails(doc_id, options)",
       "needsDocument": true
+    },
+    {
+      "id": "document-proof",
+      "group": "Documents",
+      "label": "Proof",
+      "call": "documents.proof",
+      "method": "GET",
+      "route": "/documents/{id}/proof",
+      "fields": [],
+      "code": "return JsonResponse(dataclasses.asdict(client.documents.proof(doc_id)))",
+      "needsDocument": true
+    },
+    {
+      "id": "document-verify",
+      "group": "Documents",
+      "label": "Verify",
+      "call": "documents.verify",
+      "method": "GET",
+      "route": "/documents/{id}/verify",
+      "fields": [],
+      "code": "descriptor = client.documents.get(doc_id)\nif descriptor.sha256 is None:\n    return _error(\"The API did not send a SHA-256 for this document.\", 409)\nreturn JsonResponse(dataclasses.asdict(client.documents.verify(descriptor.sha256)))",
+      "needsDocument": true
+    },
+    {
+      "id": "auth-whoami",
+      "group": "Documents",
+      "label": "Who am I",
+      "call": "auth.whoami",
+      "method": "GET",
+      "route": "/me",
+      "fields": [],
+      "code": "return JsonResponse(dataclasses.asdict(client.auth.whoami()))"
     },
     {
       "id": "document-delete",

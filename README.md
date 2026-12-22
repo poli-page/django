@@ -33,7 +33,7 @@
 
 - Python 3.11+
 - Django 4.2 LTS, 5.0, 5.1, 5.2 LTS, or 6.0
-- The `poli-page` Python SDK 0.17.x (installed with the app, `poli-page>=0.17,<0.18`)
+- The `poli-page` Python SDK 0.19.x (installed with the app, `poli-page>=0.19,<0.20`)
 - A Poli Page API key (`pp_{environment}_…`, see [API keys](#api-keys))
 
 ## Install
@@ -42,7 +42,7 @@
 pip install django-poli-page
 ```
 
-This installs the `poli-page` SDK 0.17.x with it.
+This installs the `poli-page` SDK 0.19.x with it.
 
 Add the app to `INSTALLED_APPS` and export your key:
 
