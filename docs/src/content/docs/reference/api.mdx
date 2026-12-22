@@ -19,11 +19,16 @@ A lazy `SimpleLazyObject` around the SDK's `PoliPage`, built from `POLI_PAGE` on
 
 The settings dict. Keys: `API_KEY`, `BASE_URL`, `TIMEOUT`, `RETRIES` (`MAX_RETRIES`, `DELAY_SECONDS`), `ON_RETRY`, `ON_ERROR`, `HTTP_CLIENT`, `ERROR_HANDLER`. `PoliPageConfig.ready()` validates it and raises `ImproperlyConfigured` on a bad value. Ranges, defaults and messages are on [Configuration](../../concepts/configuration/).
 
-The messages, as the source words them:
+The messages, as the source words them. With `POLI_PAGE` missing:
+
+```text wrap
+Set POLI_PAGE = {'API_KEY': 'pp_sandbox_...'} in your settings module. See https://poli-page.github.io/django/concepts/configuration/ for the full schema.
+```
+
+The other rules:
 
 | Rule | Message |
 | --- | --- |
-| `POLI_PAGE` missing | `Set POLI_PAGE = {'API_KEY': 'pp_sandbox_...'} in your settings module. See https://poli-page.github.io/django/concepts/configuration/ for the full schema.` |
 | `POLI_PAGE` not a dict | `POLI_PAGE must be a dict.` |
 | `API_KEY` empty or not a string | `POLI_PAGE['API_KEY'] must be a non-empty string.` |
 | `BASE_URL` scheme | `POLI_PAGE['BASE_URL'] must use http or https scheme. Got: …` |
