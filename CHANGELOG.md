@@ -4,8 +4,12 @@ All notable changes to `django-poli-page` are documented here. Format follows [K
 
 ## [Unreleased]
 
+### Added
+- `scripts/check_release_versions.py` fails a release while `[tool.uv.sources]` installs `poli-page` from git in either manifest, and a unit test checks that `sdk.pin` equals the `rev` of both manifests.
+
 ### Changed
-- Passes the Poli Page API contract at `api-contract.pin` (`ab0bcbe` v0.26.0-dev.1, it was `8388328` v0.23.0): the one of the sdk-python main commit `4665a67` (recorded in `sdk.pin`), which the package and the example app now install from git (`[tool.uv.sources]`, `uv.lock`) until the SDK releases it. The package requires `poli-page>=0.19,<0.20` (it was `>=0.17,<0.18`), in the package and in the example app; it needs no code change.
+- The version is `0.19.0.dev0`, so the repository test that requires the SDK of the package's own minor holds while `main` requires the unreleased SDK 0.19.
+- Passes the Poli Page API contract at `api-contract.pin` (`ab0bcbe` v0.26.0-dev.1, it was `8388328` v0.23.0): the one of the sdk-python main commit `4665a67` (recorded in `sdk.pin`), which the package and the example app now install from git (`[tool.uv.sources]`, `uv.lock`) until the SDK releases it. The package requires `poli-page>=0.19,<0.20` (it was `>=0.17,<0.18`), in the package and in the example app; it needs no code change. `main` is not releasable as it stands: its version is `0.19.0.dev0`, the SDK is 0.19 and the contract v0.26.0-dev.1, and the Release workflow refuses a tag until the three share a minor and the SDK comes from PyPI (`[tool.uv.sources]` dropped).
 - Example app: new routes for the SDK calls the contract now covers: `GET /render/preview` (`render.preview`), `GET /documents/<id>/proof` (`documents.proof`), `GET /documents/<id>/verify` (`documents.verify`, on the SHA-256 of the stored PDF; `409` when the API sent none) and `GET /me` (`auth.whoami`), listed in the explorer's manifest. Its contract test now compares a request body where the contract's expectation has one.
 
 ## [0.17.0] - 2026-12-01

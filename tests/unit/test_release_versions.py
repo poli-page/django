@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -244,3 +245,34 @@ def test_the_repository_requires_the_sdk_of_its_own_minor(
 ) -> None:
     # The real manifests, against _version.py: they move together.
     crv.check_sdk(__version__, crv.release_minor(__version__))
+
+
+@pytest.mark.parametrize("manifest", ["pyproject.toml", "example-app/pyproject.toml"])
+def test_main_refuses_a_git_source_for_the_sdk(
+    repo: Path, capsys: pytest.CaptureFixture[str], manifest: str
+) -> None:
+    path = repo / manifest
+    path.write_text(
+        path.read_text()
+        + '\n[tool.uv.sources]\npoli-page = { git = "https://example.test/sdk", rev = "abc" }\n'
+    )
+
+    error = _fails(capsys, ["v0.13.0"])
+
+    assert "release v0.13.0 installs poli-page from {'git': 'https://example.test/sdk'" in error
+    assert f"({manifest}): drop [tool.uv.sources] poli-page and lock against PyPI" in error
+
+
+def test_main_ignores_a_source_for_another_package(repo: Path) -> None:
+    path = repo / "example-app" / "pyproject.toml"
+    path.write_text(path.read_text() + '\n[tool.uv.sources]\nother = { path = ".." }\n')
+
+    assert crv.main(["v0.13.0"]) == 0
+
+
+def test_sdk_pin_is_the_rev_of_both_manifests() -> None:
+    root = Path(__file__).resolve().parents[2]
+    pin = (root / "sdk.pin").read_text().splitlines()[0]
+    for name in ("pyproject.toml", "example-app/pyproject.toml"):
+        sources = tomllib.loads((root / name).read_text())["tool"]["uv"]["sources"]
+        assert sources["poli-page"]["rev"] == pin, name
