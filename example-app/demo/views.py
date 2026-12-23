@@ -5,6 +5,7 @@ One view per step of the nine-step demo contract in poli-page/django#2.
 
 from __future__ import annotations
 
+import dataclasses
 from pathlib import Path
 from typing import Literal, cast
 
@@ -77,6 +78,12 @@ def render_stream(request: HttpRequest) -> StreamingHttpResponse:
     return pdf_stream_response(stream, "welcome-streamed.pdf", as_attachment=False)
 
 
+# Step 2b: render.preview
+def render_preview(request: HttpRequest) -> HttpResponse:
+    preview = client.render.preview(_render_input(request))
+    return preview_response(preview)
+
+
 # Step 3: render_to_file
 def render_to_file(request: HttpRequest) -> JsonResponse:
     output = Path(__file__).resolve().parent.parent / "output" / "welcome.pdf"
@@ -112,8 +119,8 @@ def document_handle(request: HttpRequest, doc_id: str) -> HttpResponse:
     return HttpResponse(status=405)
 
 
-def _bad_request(message: str) -> JsonResponse:
-    return JsonResponse({"error": message}, status=400)
+def _error(message: str, status: int) -> JsonResponse:
+    return JsonResponse({"error": message}, status=status)
 
 
 # Step 6: documents.thumbnails
@@ -121,12 +128,13 @@ def document_thumbnails(request: HttpRequest, doc_id: str) -> JsonResponse:
     width = request.GET.get("width") or str(DEFAULT_THUMBNAIL_WIDTH)
     image_format = request.GET.get("format")
     if not (width.isdecimal() and len(width) <= 4) or int(width) not in THUMBNAIL_WIDTH_RANGE:
-        return _bad_request(
+        return _error(
             f"width must be an integer from {THUMBNAIL_WIDTH_RANGE.start} "
-            f"to {THUMBNAIL_WIDTH_RANGE.stop - 1}"
+            f"to {THUMBNAIL_WIDTH_RANGE.stop - 1}",
+            400,
         )
     if image_format and image_format not in THUMBNAIL_FORMATS:
-        return _bad_request(f"format must be one of {', '.join(THUMBNAIL_FORMATS)}")
+        return _error(f"format must be one of {', '.join(THUMBNAIL_FORMATS)}", 400)
     options: ThumbnailOptions = {"width": int(width)}
     if image_format:
         options["format"] = cast(Literal["png", "jpeg", "webp"], image_format)
@@ -155,6 +163,24 @@ def document_thumbnails(request: HttpRequest, doc_id: str) -> JsonResponse:
 def document_preview(request: HttpRequest, doc_id: str) -> HttpResponse:
     result = client.documents.preview(doc_id)
     return preview_response(result)
+
+
+# Step 8b: documents.proof
+def document_proof(request: HttpRequest, doc_id: str) -> JsonResponse:
+    return JsonResponse(dataclasses.asdict(client.documents.proof(doc_id)))
+
+
+# Step 8c: documents.verify, on the SHA-256 of the stored PDF: is it one the API issued?
+def document_verify(request: HttpRequest, doc_id: str) -> JsonResponse:
+    descriptor = client.documents.get(doc_id)
+    if descriptor.sha256 is None:
+        return _error("The API did not send a SHA-256 for this document.", 409)
+    return JsonResponse(dataclasses.asdict(client.documents.verify(descriptor.sha256)))
+
+
+# Step 8d: auth.whoami
+def whoami(request: HttpRequest) -> JsonResponse:
+    return JsonResponse(dataclasses.asdict(client.auth.whoami()))
 
 
 # Step 9: deliberate 404 TEMPLATE_NOT_FOUND (getting-started has no such template).

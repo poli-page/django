@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -244,3 +245,14 @@ def test_the_repository_requires_the_sdk_of_its_own_minor(
 ) -> None:
     # The real manifests, against _version.py: they move together.
     crv.check_sdk(__version__, crv.release_minor(__version__))
+
+
+def test_sdk_pin_is_the_rev_of_both_manifests() -> None:
+    # sdk.pin exists exactly while the manifests install poli-page from git.
+    root = Path(__file__).resolve().parents[2]
+    pin_file = root / "sdk.pin"
+    pin = pin_file.read_text().splitlines()[0] if pin_file.is_file() else None
+    for name in ("pyproject.toml", "example-app/pyproject.toml"):
+        data = tomllib.loads((root / name).read_text())
+        source = data.get("tool", {}).get("uv", {}).get("sources", {}).get("poli-page", {})
+        assert source.get("rev") == pin, name
