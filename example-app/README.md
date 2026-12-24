@@ -14,7 +14,7 @@ export POLI_PAGE_API_KEY=pp_sandbox_your_key
 uv run python manage.py runserver
 ```
 
-Then open <http://localhost:8000/> — the Poli Page demo explorer: pick a call, edit its fields, run it and see the handler's code and the result. The page is the vendored `demo/static/poli-demo/` kit (not edited here) and reads `GET /demo-manifest.json` (`demo/static/demo-manifest.json`), whose `code` for each call is the handler's own source, checked by `tests/test_demo.py`. `POST /documents` also answers the document id as `id`, the key the page reads to unlock the stored-document calls; the thumbnails route likewise answers `contentType` and `data` next to `content_type` and `base64`, so the page draws the images.
+Then open <http://localhost:8000/> — the Poli Page demo explorer: pick a call, edit its fields, run it and see the handler's code and the result. The page is the vendored `demo/static/poli-demo/` kit (not edited here) and reads `GET /demo-manifest.json` (`demo/static/demo-manifest.json`), whose `code` for each call is the handler's own source, checked by `tests/test_demo.py`. `POST /documents` and the thumbnails, proof, verify and `/me` routes answer the SDK's result with the API's camelCase names; thumbnails come as an array. `POST /documents` also answers the document id as `id`, the key the page reads to unlock the stored-document calls.
 
 Known limit: the page runs each call with `fetch`, and `GET /documents/<id>` answers a `302` to the presigned storage URL, which a cross-origin `fetch` cannot read when the storage sends no CORS headers; the page may then show that call as failed. `curl -L` or opening the URL in the browser follows the redirect.
 

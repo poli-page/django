@@ -134,11 +134,10 @@ def _run_case(case: Mapping[str, Any]) -> None:
         actual["location"] = response.get("Location")
     if "contentType" in expect:
         actual["contentType"] = _media_type(response.get("Content-Type"))
-    if "base64" in expect or "text" in expect:
-        if "base64" in expect:
-            actual["base64"] = base64.b64encode(body).decode()
-        if "text" in expect:
-            actual["text"] = body.decode(errors="replace")
+    if "base64" in expect:
+        actual["base64"] = base64.b64encode(body).decode()
+    if "text" in expect:
+        actual["text"] = body.decode(errors="replace")
     if "json" in expect:
         try:
             actual["json"] = json.loads(body)
