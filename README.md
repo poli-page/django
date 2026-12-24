@@ -251,7 +251,7 @@ uv sync
 POLI_CONTRACT=<path to contract.json> uv run pytest
 ```
 
-Every `impl` case must pass, and without `POLI_CONTRACT` the test fails.
+Every `impl` case must pass, and without `POLI_CONTRACT` the test fails. The module also checks the explorer's manifest against the contract's demo calls, with the contract repo's `check-consumer.py`, downloaded with `curl` at the commit `api-contract.pin` names, so a run also needs access to `raw.githubusercontent.com`.
 
 ## License
 
