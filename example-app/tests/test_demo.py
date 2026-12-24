@@ -294,6 +294,7 @@ def test_the_me_route_answers_the_identity_of_the_key() -> None:
     assert server.requests[0].path == "/v1/me"
     answer = json.loads(body)
     assert answer["org"]["slug"] == "acme"
+    assert answer["auth"]["keyType"] == "standard"
     assert answer["key"]["preview"] == "pp_sandbox_3f9a...d7e8"
 
 
@@ -413,7 +414,20 @@ def test_kit_files_match_their_stamp() -> None:
 def test_store_answers_the_id_key_the_page_reads() -> None:
     _, body, _ = request_django("POST", "/documents", [{"status": 200, "json": DESCRIPTOR}])
 
-    assert json.loads(body)["id"] == "doc_abc123"
+    answer = json.loads(body)
+    assert answer["id"] == answer["documentId"] == "doc_abc123"
+    assert answer["pageCount"] == 1
+
+
+def test_store_answers_the_diagnostics_of_the_render() -> None:
+    clipped = {"kind": "clipped", "message": "Text was clipped.", "elementId": "total"}
+    _, body, _ = request_django(
+        "POST",
+        "/documents",
+        [{"status": 200, "json": {**DESCRIPTOR, "diagnostics": [clipped]}}],
+    )
+
+    assert json.loads(body)["diagnostics"] == [{**clipped, "path": None}]
 
 
 def test_thumbnails_answer_the_keys_the_page_reads() -> None:

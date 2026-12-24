@@ -52,7 +52,7 @@ DESCRIPTOR: dict[str, Any] = {
 
 
 class ContractError(Exception):
-    """The contract file, or the skip list, is not something this test can run."""
+    """The contract file is not something this test can run."""
 
 
 # ---------------------------------------------------------------------------

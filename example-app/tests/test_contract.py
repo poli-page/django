@@ -15,7 +15,8 @@ are the SDK's own and are ignored here. The answer's JSON is the error handler's
 `to_payload()` body, compared as is: no `policy.normalizations` entry applies to it.
 
 Every `impl` case must pass: `test_every_case_passed` compares the ids that passed with the
-ids the contract lists, so it also fails after a filtered run that leaves some out.
+ids the contract lists. Only a full run of this module is meaningful for it: a run that
+selects some cases either deselects it (`-k`) or has it report the others (`--lf`).
 
 Locally, from `example-app/`: `POLI_CONTRACT=/path/to/contract.json uv run pytest`. Without
 it the module fails.
@@ -180,4 +181,4 @@ else:
 
     def test_every_case_passed() -> None:
         expected = {c["id"] for c in IMPL_CASES}
-        assert sorted(PASSED ^ expected) == [], "impl cases that did not pass"
+        assert sorted(PASSED ^ expected) == [], "impl cases that did not pass or were not run"
