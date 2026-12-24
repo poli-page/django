@@ -20,7 +20,7 @@ from typing import Any
 import pytest
 from django.test import Client
 from django.urls import resolve
-from mock_api import DESCRIPTOR, PDF, MockServer, request_django
+from mock_api import DESCRIPTOR, MANIFEST_FILE, PDF, MockServer, request_django
 
 PDF_STEPS: list[dict[str, Any]] = [
     {"status": 200, "json": DESCRIPTOR},
@@ -300,7 +300,6 @@ def test_the_me_route_answers_the_identity_of_the_key() -> None:
 
 APP_DIR = Path(__file__).resolve().parent.parent
 KIT_DIR = APP_DIR / "demo" / "static" / "poli-demo"
-MANIFEST_FILE = APP_DIR / "demo" / "static" / "demo-manifest.json"
 CALLS = json.loads(MANIFEST_FILE.read_text())["calls"]
 
 
