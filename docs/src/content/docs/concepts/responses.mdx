@@ -3,7 +3,8 @@ title: Responses
 description: Answer PDFs, streamed PDFs, HTML previews and document redirects from Django views with the django_poli_page.http helpers.
 ---
 
-import { Aside } from '@astrojs/starlight/components';
+import { Aside, Code } from '@astrojs/starlight/components';
+import views from '@example-app/snippets/responses_views.py?raw';
 
 The `django_poli_page.http` module has four helpers: `pdf_response`, `pdf_stream_response`, `preview_response` and `document_redirect_response`. Each turns SDK output into a Django response with the right headers. None of them catches a `PoliPageError`: the error handler answers it (see [Errors](../../production/errors/)), or your view catches it.
 
@@ -40,32 +41,7 @@ Do not open the stream inside a generator. An error raised once the body is stre
 
 ## Example
 
-```python
-# views.py
-from django_poli_page import client
-from django_poli_page.http import (
-    document_redirect_response,
-    pdf_stream_response,
-    preview_response,
-)
-
-
-def invoice_pdf(request, invoice_id):
-    stream = client.render.pdf_stream({
-        "project": "billing",
-        "template": "invoice",
-        "data": {"invoiceNumber": invoice_id},
-    })
-    return pdf_stream_response(stream, f"invoice-{invoice_id}.pdf", as_attachment=False)
-
-
-def document_preview(request, document_id):
-    return preview_response(client.documents.preview(document_id))
-
-
-def document_download(request, document_id):
-    return document_redirect_response(client.documents.get(document_id))
-```
+<Code code={views} lang="python" title="views.py" />
 
 ## See also
 - [Quick start](../../getting-started/quick-start/)

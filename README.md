@@ -44,19 +44,7 @@ pip install django-poli-page
 
 This installs the `poli-page` SDK 0.17.x with it.
 
-Add the app to `INSTALLED_APPS` and export your key:
-
-```python
-# settings.py
-INSTALLED_APPS = [
-    # ...
-    "django_poli_page",
-]
-
-POLI_PAGE = {
-    "API_KEY": os.environ["POLI_PAGE_API_KEY"],
-}
-```
+Add the app to `INSTALLED_APPS` and declare the `POLI_PAGE` dict in `settings.py`, as [`install_settings.py`](https://github.com/poli-page/django/blob/main/example-app/snippets/install_settings.py) shows. Then export your key:
 
 ```bash
 export POLI_PAGE_API_KEY=pp_sandbox_your_key_here
@@ -86,22 +74,7 @@ A key belongs to one environment of your organization and reads `pp_{environment
 
 ## Quick start
 
-```python
-# views.py
-from django_poli_page import client
-from django_poli_page.http import pdf_response
-
-
-def invoice_view(request, invoice_id):
-    pdf = client.render.pdf(
-        {
-            "project": "invoices",
-            "template": "default",
-            "data": {"invoice_id": invoice_id},
-        }
-    )
-    return pdf_response(pdf, f"invoice-{invoice_id}.pdf")
-```
+A view that renders a template and answers the PDF: [`quick_start_views.py`](https://github.com/poli-page/django/blob/main/example-app/snippets/quick_start_views.py).
 
 ## Configuration
 
@@ -119,14 +92,7 @@ You configure everything through a single `POLI_PAGE` dict in your settings modu
 | `HTTP_CLIENT` | SDK default | Dotted path to a factory returning an `httpx.Client`. |
 | `ERROR_HANDLER` | `True` | Install the error handler middleware (see [Errors](#errors)). `False` leaves `MIDDLEWARE` untouched. |
 
-```python
-# settings.py
-POLI_PAGE = {
-    "API_KEY": os.environ["POLI_PAGE_API_KEY"],
-    "TIMEOUT": 30,
-    "RETRIES": {"MAX_RETRIES": 3, "DELAY_SECONDS": 0.5},
-}
-```
+For a timeout and retries, see [`configuration_settings.py`](https://github.com/poli-page/django/blob/main/example-app/snippets/configuration_settings.py).
 
 When `ON_RETRY` or `ON_ERROR` is unset, the SDK hooks dispatch through Django signals instead (see API at a glance).
 
@@ -163,14 +129,7 @@ When the app starts, it appends `django_poli_page.middleware.PoliPageErrorMiddle
 }
 ```
 
-Other exceptions go on to Django's own handling. The handler is the innermost middleware, so it answers before any other middleware's `process_exception`. To handle errors yourself, turn it off:
-
-```python
-POLI_PAGE = {
-    "API_KEY": os.environ["POLI_PAGE_API_KEY"],
-    "ERROR_HANDLER": False,
-}
-```
+Other exceptions go on to Django's own handling. The handler is the innermost middleware, so it answers before any other middleware's `process_exception`. To handle errors yourself, turn it off: set `ERROR_HANDLER` to `False`, as [`error_handler_settings.py`](https://github.com/poli-page/django/blob/main/example-app/snippets/error_handler_settings.py) does.
 
 The app adds the middleware once, at startup; listing it yourself in `MIDDLEWARE` places it where you want it, and it is not added a second time. A later replacement of `MIDDLEWARE`, such as `override_settings(MIDDLEWARE=[...])` or pytest-django's `settings.MIDDLEWARE = [...]` in a test, drops the handler unless the new list includes `"django_poli_page.middleware.PoliPageErrorMiddleware"`.
 
@@ -185,33 +144,29 @@ The response helpers do not catch SDK exceptions. Every SDK error is a `PoliPage
 - **Invalid response** — `InvalidResponseError`, code `invalid_response`. A 2xx whose body is not JSON, usually from a proxy or a captive portal; its `status` is that 2xx.
 - **Local and download** — a `PoliPageError` with code `invalid_options` (bad input or settings), `io_error` (`render_to_file()` could not write the file) or `DOWNLOAD_FAILED` (the PDF download from its presigned URL failed or timed out).
 
-Catch one in the view when a route needs its own answer:
-
-```python
-# views.py
-from poli_page import NotFoundError
-
-from django_poli_page import client
-from django_poli_page.http import pdf_response
-
-
-def invoice_view(request, invoice_id):
-    try:
-        pdf = client.render.pdf(
-            {
-                "project": "invoices",
-                "template": "default",
-                "data": {"invoice_id": invoice_id},
-            }
-        )
-    except NotFoundError:
-        pdf = client.render.pdf({"project": "invoices", "template": "fallback", "data": {}})
-    return pdf_response(pdf, f"invoice-{invoice_id}.pdf")
-```
+Catch one in the view when a route needs its own answer, as [`error_views.py`](https://github.com/poli-page/django/blob/main/example-app/snippets/error_views.py) does for a `NotFoundError`.
 
 ## Example app
 
-A runnable Django 5 project under [`example-app/`](example-app/) covers every public method of the SDK through `django-poli-page`, with one route per demo step and an interactive dashboard at `/`. See [`example-app/README.md`](example-app/README.md) for the route map.
+A runnable Django 5 project under [`example-app/`](example-app/) covers every public method of the SDK through `django-poli-page`, with an interactive dashboard at `/` and one route for each demo call:
+
+| Route | SDK call |
+| --- | --- |
+| `GET /render/pdf` | `render.pdf` |
+| `GET /render/stream` | `render.pdf_stream` |
+| `GET /render/preview` | `render.preview` |
+| `POST /render/file` | `render_to_file` |
+| `POST /documents` | `render.document` |
+| `GET /documents/{id}` | `documents.get` |
+| `GET /documents/{id}/thumbnails` | `documents.thumbnails` |
+| `GET /documents/{id}/preview` | `documents.preview` |
+| `GET /documents/{id}/proof` | `documents.proof` |
+| `GET /documents/{id}/verify` | `documents.get`, then `documents.verify` |
+| `DELETE /documents/{id}` | `documents.delete` |
+| `GET /me` | `auth.whoami` |
+| `GET /errors/not-found` | `render.pdf`, on a template that does not exist |
+
+See [`example-app/README.md`](example-app/README.md) for the demo steps and the query parameters.
 
 ```bash
 cd example-app
@@ -251,7 +206,7 @@ uv sync
 POLI_CONTRACT=<path to contract.json> uv run pytest
 ```
 
-Every `impl` case must pass, and without `POLI_CONTRACT` the test fails. The module also checks the explorer's manifest against the contract's demo calls, with the contract repo's `check-consumer.py`, downloaded with `curl` at the commit `api-contract.pin` names, so a run also needs access to `raw.githubusercontent.com`.
+Every `impl` case must pass, and without `POLI_CONTRACT` the test fails. The module also checks the explorer's manifest against the contract's demo calls, with the contract repo's `check-consumer.py`, downloaded with `curl` at the commit `api-contract.pin` names, so a run also needs access to `raw.githubusercontent.com`. It also runs `check-consumer.py docs`: this README and the documentation site must each name every `implDemo` route, and an `api-contract.pin` moved since the last release needs a `CHANGELOG.md` entry. That check reads the release tags, so in a shallow clone, such as CI's, the test clones the repository from GitHub.
 
 ## License
 

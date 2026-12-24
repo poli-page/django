@@ -8,7 +8,6 @@ files match their stamp.
 
 from __future__ import annotations
 
-import base64
 import hashlib
 import inspect
 import json
@@ -20,16 +19,13 @@ from typing import Any
 import pytest
 from django.test import Client
 from django.urls import resolve
-from mock_api import DESCRIPTOR, MANIFEST_FILE, PDF, MockServer, request_django
-
-PDF_STEPS: list[dict[str, Any]] = [
-    {"status": 200, "json": DESCRIPTOR},
-    {
-        "status": 200,
-        "headers": {"content-type": "application/pdf"},
-        "base64": base64.b64encode(PDF).decode(),
-    },
-]
+from mock_api import (
+    DESCRIPTOR,
+    MANIFEST_FILE,
+    PDF_STEPS,
+    MockServer,
+    request_django,
+)
 
 DEFAULT_INPUT = {"project": "getting-started", "template": "welcome", "data": {"name": "SDK Demo"}}
 

@@ -3,6 +3,9 @@ title: Client access
 description: Reach the Poli Page SDK client from Django code through the lazy client singleton, and reset it in tests.
 ---
 
+import { Code } from '@astrojs/starlight/components';
+import tasks from '@example-app/snippets/tasks.py?raw';
+
 The integration binds one SDK client for the whole process: `django_poli_page.client`. Every helper, the management command and your views use it, so the settings you give `POLI_PAGE` apply everywhere.
 
 ## The client singleton
@@ -23,28 +26,7 @@ The client does not need a request. A Celery task, a management command or a sig
 
 ## Example
 
-```python
-# invoices/tasks.py
-from pathlib import Path
-
-from poli_page.fs import render_to_file
-
-from django_poli_page import client
-
-
-def archive_invoice(invoice_number: str) -> Path:
-    path = Path("/var/invoices") / f"{invoice_number}.pdf"
-    render_to_file(
-        client,
-        {
-            "project": "billing",
-            "template": "invoice",
-            "data": {"invoiceNumber": invoice_number},
-        },
-        path,
-    )
-    return path
-```
+<Code code={tasks} lang="python" title="invoices/tasks.py" />
 
 ## See also
 - [Configuration](../configuration/)

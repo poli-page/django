@@ -1,9 +1,10 @@
 """A local stand-in for the Poli Page API, for the example app's tests.
 
 `MockServer` answers a list of contract-style `responses` in order on 127.0.0.1 and
-records every request; `substitute` replaces the contract's placeholders; `request_django`
-sends one request through Django's test client to a `MockServer`; `TEST_API_KEY`, `PDF`,
-`DESCRIPTOR` and `MANIFEST_FILE` are the fixtures the tests share.
+records every request; `substitute` replaces the contract's placeholders; `mock_api` points
+the app's client at a `MockServer` and `request_django` sends it one request through Django's
+test client; `TEST_API_KEY`, `PDF`, `PDF_STEPS`, `DESCRIPTOR` and `MANIFEST_FILE` are the
+fixtures the tests share.
 """
 
 from __future__ import annotations
@@ -16,7 +17,7 @@ import re
 import socket
 import threading
 import time
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, cast
@@ -51,6 +52,16 @@ DESCRIPTOR: dict[str, Any] = {
     "templateId": None,
     "templateSlug": "welcome",
 }
+
+#: The API's answers to one `render.pdf`: the descriptor, then the PDF it points to.
+PDF_STEPS: list[dict[str, Any]] = [
+    {"status": 200, "json": DESCRIPTOR},
+    {
+        "status": 200,
+        "headers": {"content-type": "application/pdf"},
+        "base64": base64.b64encode(PDF).decode(),
+    },
+]
 
 
 class ContractError(Exception):
@@ -199,24 +210,34 @@ class MockServer:
         return Handler
 
 
-def request_django(
-    method: str, url: str, responses: Sequence[Mapping[str, Any]]
-) -> tuple[HttpResponseBase, bytes, MockServer]:
-    """One request through Django's test client to a mock API answering `responses`.
+@contextlib.contextmanager
+def mock_api(responses: Sequence[Mapping[str, Any]]) -> Iterator[MockServer]:
+    """The app's client pointed at a mock API answering `responses`.
 
-    Returns the response, its body (a streamed answer drained) and the server with its
-    recorded requests; a bad mock step raises here instead of showing up as a bad answer.
+    A bad mock step raises on exit instead of showing up as a bad answer.
     """
     server = MockServer(responses)
     try:
         poli_page = {**settings.POLI_PAGE, "API_KEY": TEST_API_KEY, "BASE_URL": server.origin}
         # Changing POLI_PAGE makes django-poli-page build its client from these settings.
         with override_settings(POLI_PAGE=poli_page):
-            response = Client(raise_request_exception=False).generic(method, url)
-            body = response.getvalue()  # joins streaming_content for a streamed answer
-            response.close()
+            yield server
     finally:
         server.close()
     if server.errors:
         raise server.errors[0]
+
+
+def request_django(
+    method: str, url: str, responses: Sequence[Mapping[str, Any]]
+) -> tuple[HttpResponseBase, bytes, MockServer]:
+    """One request through Django's test client to a mock API answering `responses`.
+
+    Returns the response, its body (a streamed answer drained) and the server with its
+    recorded requests.
+    """
+    with mock_api(responses) as server:
+        response = Client(raise_request_exception=False).generic(method, url)
+        body = response.getvalue()  # joins streaming_content for a streamed answer
+        response.close()
     return response, body, server

@@ -94,6 +94,8 @@ python_version = "3.11"
 strict = true
 plugins = ["mypy_django_plugin.main"]
 files = ["src", "tests", "example-app/tests", "scripts"]
+# The example app's tests import its modules, as `example-app/snippets`.
+mypy_path = "example-app"
 
 [[tool.mypy.overrides]]
 module = "tests.*"
