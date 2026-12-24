@@ -1,12 +1,11 @@
 [build-system]
-requires = ["hatchling>=1.21"]
+requires = ["hatchling>=1.21", "hatch-fancy-pypi-readme>=24.1"]
 build-backend = "hatchling.build"
 
 [project]
 name = "django-poli-page"
-dynamic = ["version"]
+dynamic = ["version", "readme"]
 description = "Django reusable app for the Poli Page PDF rendering API"
-readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.11"
 authors = [{ name = "Poli Page" }]
@@ -66,6 +65,16 @@ source = "regex"
 path = "src/django_poli_page/_version.py"
 pattern = '__version__ = "(?P<version>[^"]+)"'
 
+# The PyPI page is README.md and cannot change after an upload, so its links to the example
+# app's files are pinned to the release tag when the package is built.
+[tool.hatch.metadata.hooks.fancy-pypi-readme]
+content-type = "text/markdown"
+fragments = [{ path = "README.md" }]
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]
+pattern = 'github\.com/poli-page/django/blob/main/example-app/'
+replacement = 'github.com/poli-page/django/blob/v$HFPR_VERSION/example-app/'
+
 [tool.hatch.build.targets.wheel]
 packages = ["src/django_poli_page"]
 
@@ -94,6 +103,8 @@ python_version = "3.11"
 strict = true
 plugins = ["mypy_django_plugin.main"]
 files = ["src", "tests", "example-app/tests", "scripts"]
+# The example app's tests import its modules, as `example-app/snippets`.
+mypy_path = "example-app"
 
 [[tool.mypy.overrides]]
 module = "tests.*"

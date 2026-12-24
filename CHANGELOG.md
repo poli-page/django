@@ -5,9 +5,11 @@ All notable changes to `django-poli-page` are documented here. Format follows [K
 ## [Unreleased]
 
 ### Added
+- The README and the docs site's Quick start page list the example app's routes, and the example app's contract test runs `check-consumer.py docs`: every `implDemo` route documented, and a `CHANGELOG.md` entry when `api-contract.pin` moved since the last release.
 - A unit test checks that `sdk.pin` equals the `rev` of the `poli-page` git source in both manifests, and that neither exists without the other.
 
 ### Changed
+- Docs: the Install, Quick start, Client access, Configuration and Responses pages show code from the files of `example-app/snippets/`, which the example app's tests run, and the README links to those files in place of its Python blocks.
 - The version is `0.29.0.dev0`, so the repository test that requires the SDK of the package's own minor holds while `main` requires the unreleased SDK 0.29.
 - Moves to the Poli Page API contract at `api-contract.pin` (`d5e5f17` v0.29.0-dev.5, it was `8388328` v0.23.0): the one of the sdk-python main commit `5bf2acb` (recorded in `sdk.pin`), which the package and the example app now install from git (`[tool.uv.sources]`, `uv.lock`) until the SDK releases it. The package requires `poli-page>=0.29,<0.30` (it was `>=0.17,<0.18`), in the package and in the example app; it needs no code change. `main` is not releasable as it stands: its version is `0.29.0.dev0`, the SDK is 0.29 and the contract v0.29.0-dev.5, and a release needs the three on one minor and the SDK from PyPI (`[tool.uv.sources]` dropped, `sdk.pin` deleted: see `RELEASING.md`).
 - Example app: new routes for the SDK calls the contract now covers: `GET /render/preview` (`render.preview`), `GET /documents/<id>/proof` (`documents.proof`), `GET /documents/<id>/verify` (`documents.verify`, on the SHA-256 of the stored PDF; `409` when the API sent none) and `GET /me` (`auth.whoami`), listed in the explorer's manifest. Its contract test now compares a request body where the contract's expectation has one.

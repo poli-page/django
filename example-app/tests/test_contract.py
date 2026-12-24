@@ -20,7 +20,9 @@ selects some cases either deselects it (`-k`) or has it report the others (`--lf
 
 The contract repo's `check-consumer.py`, downloaded with `curl` at the commit
 `api-contract.pin` names, also checks that the calls of the demo manifest are the contract's
-`implDemo`, plus `render_to_file` and the error one, both ways.
+`implDemo`, plus `render_to_file` and the error one, both ways. Its `docs` command checks that
+`README.md` and the docs site each name every `implDemo` route, and that an `api-contract.pin`
+moved since the last release has a `CHANGELOG.md` entry.
 
 Locally, from `example-app/`: `POLI_CONTRACT=/path/to/contract.json uv run pytest`. Without
 it the module fails.
@@ -51,6 +53,8 @@ from mock_api import (
 )
 
 KNOWN_FORMAT_VERSION = 4
+_REPO_ROOT = Path(__file__).resolve().parents[2]
+_REPO_URL = "https://github.com/poli-page/django"
 
 
 def _load_contract(path: str) -> dict[str, Any]:
@@ -178,6 +182,7 @@ if not _CONTRACT_PATH:
 
 else:
     CONTRACT = _load_contract(_CONTRACT_PATH)
+    CONTRACT_FILE = Path(_CONTRACT_PATH).resolve()  # the docs check runs from the root
     ALL_CASES = cast(list[dict[str, Any]], CONTRACT["cases"])
     IMPL_CASES = [c for c in ALL_CASES if c.get("kind") == "impl"]
     PASSED: set[str] = set()
@@ -199,16 +204,18 @@ else:
     @pytest.fixture(scope="module")
     def check_consumer(tmp_path_factory: pytest.TempPathFactory) -> Path:
         """The contract repo's `check-consumer.py`, at the commit `api-contract.pin` names."""
-        pin = Path(__file__).resolve().parents[2] / "api-contract.pin"
+        pin = _REPO_ROOT / "api-contract.pin"
         commit = pin.read_text(encoding="utf-8").split()[0]
         url = f"https://raw.githubusercontent.com/poli-page/api-contract/{commit}/check-consumer.py"
         script = tmp_path_factory.mktemp("mirror") / "check-consumer.py"
         subprocess.run(["curl", "-fsSL", "--retry", "3", "-o", str(script), url], check=True)
         return script
 
-    def _check_manifest(script: Path, manifest: Path) -> tuple[int, str]:
+    def _check(script: Path, *args: str, **env: str) -> tuple[int, str]:
         run = subprocess.run(
-            [sys.executable, str(script), "manifest", str(manifest)],
+            [sys.executable, str(script), *args],
+            cwd=_REPO_ROOT,
+            env={**os.environ, **env},
             capture_output=True,
             text=True,
             check=False,
@@ -216,7 +223,7 @@ else:
         return run.returncode, run.stdout + run.stderr
 
     def test_demo_manifest_equals_impl_demo(check_consumer: Path) -> None:
-        assert _check_manifest(check_consumer, MANIFEST_FILE) == (0, "")
+        assert _check(check_consumer, "manifest", str(MANIFEST_FILE)) == (0, "")
 
     def test_extra_demo_route_fails(check_consumer: Path, tmp_path: Path) -> None:
         manifest = json.loads(MANIFEST_FILE.read_text(encoding="utf-8"))
@@ -226,7 +233,47 @@ else:
         extended = tmp_path / "demo-manifest.json"
         extended.write_text(json.dumps(manifest), encoding="utf-8")
 
-        assert _check_manifest(check_consumer, extended) == (
+        assert _check(check_consumer, "manifest", str(extended)) == (
             1,
             f"{extended}: not in the contract: documents.get GET /left/behind\n",
+        )
+
+    @pytest.fixture(scope="module")
+    def release_history(tmp_path_factory: pytest.TempPathFactory) -> str:
+        """The git directory `check-consumer.py docs` reads the release tags from.
+
+        The repo's own, unless it is shallow, as CI's checkout is: then that of a full clone.
+        """
+        shallow, git_dir = subprocess.run(
+            ["git", "rev-parse", "--is-shallow-repository", "--absolute-git-dir"],
+            cwd=_REPO_ROOT,
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.splitlines()
+        if shallow == "false":
+            return git_dir
+        clone = tmp_path_factory.mktemp("history")
+        command = ["git", "clone", "--quiet", "--no-checkout", _REPO_URL, str(clone)]
+        subprocess.run(command, check=True, timeout=120)
+        return str(clone / ".git")
+
+    def _check_docs(script: Path, history: str, contract: Path) -> tuple[int, str]:
+        return _check(script, "docs", GIT_DIR=history, POLI_CONTRACT=str(contract))
+
+    def test_docs_cover_every_demo_route(check_consumer: Path, release_history: str) -> None:
+        assert _check_docs(check_consumer, release_history, CONTRACT_FILE) == (0, "")
+
+    def test_undocumented_demo_route_fails(
+        check_consumer: Path, release_history: str, tmp_path: Path
+    ) -> None:
+        route = {"method": "GET", "path": "/left/behind"}
+        contract = {**CONTRACT, "implDemo": {**CONTRACT["implDemo"], "documents.get": route}}
+        extended = tmp_path / "contract.json"
+        extended.write_text(json.dumps(contract), encoding="utf-8")
+
+        assert _check_docs(check_consumer, release_history, extended) == (
+            1,
+            "README.md: GET /left/behind is not documented\n"
+            "docs/src/content/docs: GET /left/behind is not documented\n",
         )

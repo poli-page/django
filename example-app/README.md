@@ -37,9 +37,13 @@ Known limit: the page runs each call with `fetch`, and `GET /documents/<id>` ans
 
 The four render routes (`/render/pdf`, `/render/stream`, `/render/file`, `/documents`) read the optional query parameters `project`, `template` and `name`, defaulting to `getting-started`, `welcome` and `SDK Demo`; the SDK input is `{ project, template, data: { name } }`. `GET /documents/<id>/thumbnails` reads the optional `width` (64 to 1200, default 240) and `format` (`png`, `jpeg`, `webp`); a value out of range answers `400` with `{"error": …}`. Without parameters, every render uses the `getting-started` project's `welcome` template, provisioned into the `sandbox` environment of every organization. The key's environment selects the published copy, so no input carries a version. `GET /documents/<id>` answers a `302` redirect to the document's presigned PDF URL. `GET /errors/not-found` renders the template `does-not-exist` with data `{}` and does not catch the error: django-poli-page's error handler, on by default, answers `404` with the error's `to_payload()` body, `{"code": "TEMPLATE_NOT_FOUND", "message": …, "status": 404, "requestId": …}`.
 
+## Snippets
+
+`snippets/` holds the code the documentation site shows and the repository's README links to, one file per snippet. These files are not routes of this app: `tests/test_snippets.py` runs them.
+
 ## Contract tests
 
-`tests/test_contract.py` runs the integration cases of the [Poli Page API contract](https://github.com/poli-page/api-contract) against this app, with its SDK pointed at a local mock server. It also checks that the explorer's manifest makes exactly the contract's demo calls, plus `render_to_file` and the error one, with the contract repo's `check-consumer.py`, which it downloads with `curl` at the commit `api-contract.pin` names:
+`tests/test_contract.py` runs the integration cases of the [Poli Page API contract](https://github.com/poli-page/api-contract) against this app, with its SDK pointed at a local mock server. It also checks that the explorer's manifest makes exactly the contract's demo calls, plus `render_to_file` and the error one, with the contract repo's `check-consumer.py`, which it downloads with `curl` at the commit `api-contract.pin` names. Its `docs` command also fails the run when the repository's README or the documentation site does not name a demo route; in a shallow clone, the test clones the repository from GitHub to read the release tags:
 
 ```bash
 uv sync

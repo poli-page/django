@@ -15,7 +15,7 @@ On a pushed `vX.Y.Z` tag:
    - `CHANGELOG.md` has a `## [X.Y.Z]` section;
    - `scripts/check_release_versions.py X.Y.Z`: the API contract commit pinned in `api-contract.pin` must carry a stable tag `vX.Y.Z` of the version's major.minor (the `vX.Y.Z` label next to the commit is not trusted), and `pyproject.toml` and `example-app/pyproject.toml` must require `poli-page>=X.Y,<X.(Y+1)` of that major.minor. The error names both versions;
    - lint (`ruff check`), format (`ruff format --check`), type check (`mypy`), unit tests, and the example app's contract tests, against the pinned API contract (`poli-page/api-contract` `v0.17.0`, `POLI_CONTRACT`);
-   - builds the wheel and sdist, runs `twine check --strict`, and fails if the package holds anything but the library (`src/django_poli_page/`, README, CHANGELOG, LICENSE, `pyproject.toml`): no tests, no example app.
+   - builds the wheel and sdist (the build points the README's `blob/main/example-app/` links at `blob/vX.Y.Z/`, so that a release's PyPI page keeps showing its own code: see `pyproject.toml`), runs `twine check --strict`, and fails if the package holds anything but the library (`src/django_poli_page/`, README, CHANGELOG, LICENSE, `pyproject.toml`): no tests, no example app.
 2. **publish** (environment `pypi-publish`, `id-token: write`): uploads the verified wheel and sdist to PyPI with `pypa/gh-action-pypi-publish`, with PEP 740 attestations.
 3. **github-release** (`contents: write`): creates the GitHub Release for the tag with the CHANGELOG section as notes and the wheel and sdist attached.
 
