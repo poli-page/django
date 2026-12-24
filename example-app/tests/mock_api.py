@@ -2,8 +2,8 @@
 
 `MockServer` answers a list of contract-style `responses` in order on 127.0.0.1 and
 records every request; `substitute` replaces the contract's placeholders; `request_django`
-sends one request through Django's test client to a `MockServer`; `TEST_API_KEY`, `PDF` and
-`DESCRIPTOR` are the fixtures the tests share.
+sends one request through Django's test client to a `MockServer`; `TEST_API_KEY`, `PDF`,
+`DESCRIPTOR` and `MANIFEST_FILE` are the fixtures the tests share.
 """
 
 from __future__ import annotations
@@ -18,6 +18,7 @@ import threading
 import time
 from collections.abc import Mapping, Sequence
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from typing import Any, cast
 
 from django.conf import settings
@@ -27,6 +28,7 @@ from django.test import Client, override_settings
 #: The app's key in every test: a well-formed sandbox key (`pp_sandbox_` + 32 hex).
 TEST_API_KEY = "pp_sandbox_0123456789abcdef0123456789abcdef"
 PDF = b"%PDF-1.4\n%%EOF\n"
+MANIFEST_FILE = Path(__file__).resolve().parent.parent / "demo" / "static" / "demo-manifest.json"
 
 #: A render's document descriptor; `{{mock}}` is the mock server's origin.
 DESCRIPTOR: dict[str, Any] = {

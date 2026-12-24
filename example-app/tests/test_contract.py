@@ -18,6 +18,10 @@ Every `impl` case must pass: `test_every_case_passed` compares the ids that pass
 ids the contract lists. Only a full run of this module is meaningful for it: a run that
 selects some cases either deselects it (`-k`) or has it report the others (`--lf`).
 
+The contract repo's `check-consumer.py`, downloaded with `curl` at the commit
+`api-contract.pin` names, also checks that the calls of the demo manifest are the contract's
+`implDemo`, plus `render_to_file` and the error one, both ways.
+
 Locally, from `example-app/`: `POLI_CONTRACT=/path/to/contract.json uv run pytest`. Without
 it the module fails.
 """
@@ -28,6 +32,8 @@ import base64
 import json
 import os
 import re
+import subprocess
+import sys
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any, cast
@@ -35,7 +41,14 @@ from typing import Any, cast
 import pytest
 from django.conf import settings
 from django.test import Client, override_settings
-from mock_api import TEST_API_KEY, ContractError, MockServer, RecordedRequest, substitute
+from mock_api import (
+    MANIFEST_FILE,
+    TEST_API_KEY,
+    ContractError,
+    MockServer,
+    RecordedRequest,
+    substitute,
+)
 
 KNOWN_FORMAT_VERSION = 4
 
@@ -182,3 +195,38 @@ else:
     def test_every_case_passed() -> None:
         expected = {c["id"] for c in IMPL_CASES}
         assert sorted(PASSED ^ expected) == [], "impl cases that did not pass or were not run"
+
+    @pytest.fixture(scope="module")
+    def check_consumer(tmp_path_factory: pytest.TempPathFactory) -> Path:
+        """The contract repo's `check-consumer.py`, at the commit `api-contract.pin` names."""
+        pin = Path(__file__).resolve().parents[2] / "api-contract.pin"
+        commit = pin.read_text(encoding="utf-8").split()[0]
+        url = f"https://raw.githubusercontent.com/poli-page/api-contract/{commit}/check-consumer.py"
+        script = tmp_path_factory.mktemp("mirror") / "check-consumer.py"
+        subprocess.run(["curl", "-fsSL", "--retry", "3", "-o", str(script), url], check=True)
+        return script
+
+    def _check_manifest(script: Path, manifest: Path) -> tuple[int, str]:
+        run = subprocess.run(
+            [sys.executable, str(script), "manifest", str(manifest)],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        return run.returncode, run.stdout + run.stderr
+
+    def test_demo_manifest_equals_impl_demo(check_consumer: Path) -> None:
+        assert _check_manifest(check_consumer, MANIFEST_FILE) == (0, "")
+
+    def test_extra_demo_route_fails(check_consumer: Path, tmp_path: Path) -> None:
+        manifest = json.loads(MANIFEST_FILE.read_text(encoding="utf-8"))
+        manifest["calls"].append(
+            {"call": "documents.get", "method": "GET", "route": "/left/behind"}
+        )
+        extended = tmp_path / "demo-manifest.json"
+        extended.write_text(json.dumps(manifest), encoding="utf-8")
+
+        assert _check_manifest(check_consumer, extended) == (
+            1,
+            f"{extended}: not in the contract: documents.get GET /left/behind\n",
+        )
