@@ -3,6 +3,9 @@ title: Observability
 description: Log and measure Poli Page retries and failures from Django with the poli_page_retry and poli_page_error signals.
 ---
 
+import { Code } from '@astrojs/starlight/components';
+import receivers from '@example-app/snippets/signal_receivers.py?raw';
+
 The app bridges two SDK hooks onto Django signals: `poli_page_retry` fires before each retry, and `poli_page_error` fires when a request fails for good. Connect receivers to them to log, count or trace. They are the integration's observability hooks.
 
 ## Signals
@@ -26,26 +29,7 @@ The app does not expose the SDK's `on_request` and `on_response` hooks.
 
 ## Example
 
-```python
-# invoices/signals.py
-import logging
-
-from django.dispatch import receiver
-
-from django_poli_page.signals import poli_page_error, poli_page_retry
-
-logger = logging.getLogger("poli_page")
-
-
-@receiver(poli_page_retry)
-def log_retry(sender, event, **kwargs):
-    logger.warning("retry %s in %sms: %s", event.attempt, event.delay_ms, event.reason.code)
-
-
-@receiver(poli_page_error)
-def log_error(sender, error, **kwargs):
-    logger.error("%s request_id=%s: %s", error.code, error.request_id or "-", error.message)
-```
+<Code code={receivers} lang="python" />
 
 Import the module from an `AppConfig.ready()` so the receivers are connected at startup.
 

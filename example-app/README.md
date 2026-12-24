@@ -39,7 +39,7 @@ The four render routes (`/render/pdf`, `/render/stream`, `/render/file`, `/docum
 
 ## Snippets
 
-`snippets/` holds the code the documentation site shows and the repository's README links to, one file per snippet. These files are not routes of this app: `tests/test_snippets.py` runs them.
+`snippets/` holds the code the documentation site shows and the repository's README links to, one file per snippet. These files are not routes of this app: `tests/test_snippets.py` runs them, and compares the declarations of `snippets/api/` (the API page) with the package's signatures. `snippets/test_quick_start_views.py` (the Testing page) is itself a test, which `uv run pytest` collects.
 
 ## Contract tests
 

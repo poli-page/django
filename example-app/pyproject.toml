@@ -25,4 +25,5 @@ dev = [
 [tool.pytest.ini_options]
 DJANGO_SETTINGS_MODULE = "example_project.settings"
 pythonpath = ["."]
-testpaths = ["tests"]
+# `snippets/` holds the test the Testing page shows.
+testpaths = ["tests", "snippets"]

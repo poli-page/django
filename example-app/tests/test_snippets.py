@@ -1,13 +1,16 @@
 """The code the docs show: `example-app/snippets/`.
 
-Each snippet runs here, against the local mock API where it calls Poli Page. `README.md` links
-to these files and the docs pages embed them, so none of those pages keeps a Python fence of
-its own.
+Each snippet runs here, against the local mock API where it calls Poli Page; the declarations
+of `snippets/api/` are compared with the package's. The snippet that is itself a test,
+`snippets/test_quick_start_views.py`, pytest runs as one. `README.md` links to these files and
+the docs pages embed them, so none of those pages keeps a Python fence of its own.
 """
 
 from __future__ import annotations
 
+import inspect
 import json
+import logging
 import re
 import runpy
 import tomllib
@@ -19,10 +22,15 @@ from typing import Any
 import pytest
 from django.apps import apps
 from django.conf import settings
+from django.dispatch import Signal
 from django.http import HttpResponse, StreamingHttpResponse
 from django.test import RequestFactory, override_settings
 from mock_api import DESCRIPTOR, PDF, PDF_STEPS, TEST_API_KEY, mock_api
-from snippets import error_views, quick_start_views, responses_views, tasks
+from poli_page import NotFoundError, PoliPage
+from snippets import error_views, quick_start_views, responses_views, signal_receivers, tasks
+
+import django_poli_page
+from django_poli_page import _client, http, middleware, signals
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DOCS_PAGES = "docs/src/content/docs"
@@ -33,6 +41,10 @@ PAGES = [
     f"{DOCS_PAGES}/concepts/responses.mdx",
     f"{DOCS_PAGES}/getting-started/install.mdx",
     f"{DOCS_PAGES}/getting-started/quick-start.mdx",
+    f"{DOCS_PAGES}/production/errors.mdx",
+    f"{DOCS_PAGES}/production/observability.mdx",
+    f"{DOCS_PAGES}/production/testing.mdx",
+    f"{DOCS_PAGES}/reference/api.mdx",
 ]
 #: A link of the README, or a `?raw` import of a docs page, to a file of the example app.
 EXAMPLE_APP_FILE = re.compile(
@@ -188,3 +200,75 @@ def test_task_snippet_writes_the_rendered_pdf(
     assert written == tmp_path / "INV-001.pdf"
     assert written.read_bytes() == PDF
     assert json.loads(server.requests[0].body) == _INVOICE
+
+
+def test_signal_snippet_logs_a_retry_and_the_failure(caplog: pytest.LogCaptureFixture) -> None:
+    unavailable = {"status": 500, "json": {"code": "INTERNAL_ERROR", "message": "Try again."}}
+    not_found = {**_NOT_FOUND, "headers": {"x-request-id": "req_123"}}
+    no_delay = {**settings.POLI_PAGE, "RETRIES": {"DELAY_SECONDS": 0}}
+
+    with (
+        override_settings(POLI_PAGE=no_delay),
+        mock_api([unavailable, not_found]),
+        pytest.raises(NotFoundError),
+    ):
+        quick_start_views.invoice_view(RequestFactory().get("/"), "INV-001")
+
+    # The SDK logs to the `poli_page` logger too: keep the receivers' own records.
+    logged = [
+        (r.levelno, r.getMessage())
+        for r in caplog.records
+        if r.pathname == signal_receivers.__file__
+    ]
+    assert logged == [
+        (logging.WARNING, "retry 2 in 0.0ms: INTERNAL_ERROR"),
+        (logging.ERROR, "NOT_FOUND request_id=req_123: No such template."),
+    ]
+
+
+def _api_snippet(name: str) -> dict[str, Any]:
+    """The names a file of `snippets/api/`, the declarations of the API page, defines."""
+    return runpy.run_path(str(REPO_ROOT / "example-app" / "snippets" / "api" / f"{name}.py"))
+
+
+def _signature(function: Callable[..., Any]) -> inspect.Signature:
+    return inspect.signature(function, eval_str=True)
+
+
+@pytest.mark.parametrize(
+    "function",
+    [
+        http.pdf_response,
+        http.pdf_stream_response,
+        http.preview_response,
+        http.document_redirect_response,
+    ],
+)
+def test_api_snippet_declares_the_helper_signature(function: Callable[..., Any]) -> None:
+    declared = _api_snippet(function.__name__)[function.__name__]
+
+    assert _signature(declared) == _signature(function)
+
+
+def test_api_snippet_declares_the_error_middleware() -> None:
+    declared = _api_snippet("error_middleware")["PoliPageErrorMiddleware"]
+    real = middleware.PoliPageErrorMiddleware
+
+    assert declared.__bases__ == real.__bases__
+    assert _signature(declared.process_exception) == _signature(real.process_exception)
+
+
+def test_api_snippet_declares_the_client() -> None:
+    declared = _api_snippet("client")
+
+    assert declared["client"] is django_poli_page.client
+    assert declared["__annotations__"] == {"client": PoliPage}
+    assert inspect.get_annotations(_client, eval_str=True)["client"] is PoliPage
+
+
+def test_api_snippet_declares_every_signal() -> None:
+    declared = _api_snippet("signals")["__annotations__"]
+
+    assert declared == {
+        name: Signal for name, value in vars(signals).items() if isinstance(value, Signal)
+    }

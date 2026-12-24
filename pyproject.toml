@@ -97,6 +97,8 @@ select = ["E", "F", "W", "I", "B", "UP", "RUF", "SIM", "DJ"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**/*.py" = ["DJ", "B017"]
+# The API page shows the import next to the type it declares for the name.
+"example-app/snippets/api/client.py" = ["F401"]
 
 [tool.mypy]
 python_version = "3.11"
