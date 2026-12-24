@@ -3,7 +3,8 @@ title: Errors
 description: How a PoliPageError surfaces in Django, the JSON answer of the error handler, and how to handle errors yourself.
 ---
 
-import { Aside } from '@astrojs/starlight/components';
+import { Aside, Code } from '@astrojs/starlight/components';
+import views from '@example-app/snippets/error_views.py?raw';
 
 Every error the SDK raises is a `PoliPageError`. The app ships an error handler, on by default, that answers one raised by a view as JSON. You can catch the error in the view instead, or turn the handler off.
 
@@ -52,25 +53,7 @@ A later replacement of `MIDDLEWARE`, such as `override_settings(MIDDLEWARE=[...]
 
 ## Example
 
-```python
-# views.py
-from poli_page import NotFoundError
-
-from django_poli_page import client
-from django_poli_page.http import pdf_response
-
-
-def invoice_view(request, invoice_id):
-    try:
-        pdf = client.render.pdf({
-            "project": "billing",
-            "template": "invoice",
-            "data": {"invoiceNumber": invoice_id},
-        })
-    except NotFoundError:
-        pdf = client.render.pdf({"project": "billing", "template": "fallback", "data": {}})
-    return pdf_response(pdf, f"invoice-{invoice_id}.pdf")
-```
+<Code code={views} lang="python" />
 
 ## See also
 - [Configuration](../../concepts/configuration/)

@@ -3,15 +3,20 @@ title: API
 description: Every public symbol of django-poli-page, its signature and its behavior, on one page.
 ---
 
+import { Code } from '@astrojs/starlight/components';
+import client from '@example-app/snippets/api/client.py?raw';
+import pdfResponse from '@example-app/snippets/api/pdf_response.py?raw';
+import pdfStreamResponse from '@example-app/snippets/api/pdf_stream_response.py?raw';
+import previewResponse from '@example-app/snippets/api/preview_response.py?raw';
+import documentRedirectResponse from '@example-app/snippets/api/document_redirect_response.py?raw';
+import errorMiddleware from '@example-app/snippets/api/error_middleware.py?raw';
+import signals from '@example-app/snippets/api/signals.py?raw';
+
 This page lists the public surface of `django-poli-page`: the package in [`src/django_poli_page/`](https://github.com/poli-page/django/tree/main/src/django_poli_page). The SDK methods behind `client.render` and `client.documents` are documented on the [Python SDK site](../sdk/).
 
 ## client
 
-```python
-from django_poli_page import client
-
-client: PoliPage
-```
+<Code code={client} lang="python" />
 
 A lazy `SimpleLazyObject` around the SDK's `PoliPage`, built from `POLI_PAGE` on first attribute access. See [Client access](../../concepts/client-access/).
 
@@ -39,58 +44,37 @@ The other rules:
 
 ## pdf_response
 
-```python
-def pdf_response(pdf: bytes, filename: str = "document.pdf", *, as_attachment: bool = True) -> HttpResponse
-```
+<Code code={pdfResponse} lang="python" />
 
 From `django_poli_page.http`. Answers `application/pdf` with `Content-Length`, `Content-Disposition`, `Cache-Control: private, no-store` and `X-Content-Type-Options: nosniff`.
 
 ## pdf_stream_response
 
-```python
-def pdf_stream_response(
-    chunks: AbstractContextManager[Iterator[bytes]] | Iterable[bytes],
-    filename: str = "document.pdf",
-    *,
-    as_attachment: bool = True,
-) -> StreamingHttpResponse
-```
+<Code code={pdfStreamResponse} lang="python" />
 
 From `django_poli_page.http`. Enters an SDK stream at once and closes it when the response is done; any other iterable of bytes is streamed as given. It sets the same headers as `pdf_response`, without `Content-Length`.
 
 ## preview_response
 
-```python
-def preview_response(preview: DocumentPreviewResult) -> HttpResponse
-```
+<Code code={previewResponse} lang="python" />
 
 From `django_poli_page.http`. Answers the preview's `html` as `text/html; charset=utf-8`, with `Cache-Control: private, no-store` and `X-Content-Type-Options: nosniff`.
 
 ## document_redirect_response
 
-```python
-def document_redirect_response(
-    descriptor: DocumentDescriptor, *, permanent: bool = False
-) -> HttpResponseRedirect | HttpResponsePermanentRedirect
-```
+<Code code={documentRedirectResponse} lang="python" />
 
 From `django_poli_page.http`. Redirects to `descriptor.presigned_pdf_url`: `302`, or `301` with `permanent=True`. It sets `Cache-Control: private, no-store`.
 
 ## PoliPageErrorMiddleware
 
-```python
-class PoliPageErrorMiddleware(MiddlewareMixin):
-    def process_exception(self, request: HttpRequest, exception: Exception) -> JsonResponse | None
-```
+<Code code={errorMiddleware} lang="python" />
 
 From `django_poli_page.middleware`. Answers a `PoliPageError` with its `to_payload()` as JSON and returns `None` for any other exception. `MIDDLEWARE_PATH` is its dotted path, and `error_response(error)` builds the answer. See [Errors](../../production/errors/).
 
 ## poli_page_retry and poli_page_error
 
-```python
-poli_page_retry: Signal  # receivers get sender, event: RetryEvent
-poli_page_error: Signal  # receivers get sender, error: PoliPageError
-```
+<Code code={signals} lang="python" />
 
 From `django_poli_page.signals`. See [Observability](../../production/observability/).
 
