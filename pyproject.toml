@@ -31,7 +31,7 @@ classifiers = [
 ]
 dependencies = [
     "django>=4.2",
-    "poli-page>=0.19,<0.20",
+    "poli-page>=0.29,<0.30",
 ]
 
 [project.optional-dependencies]
@@ -51,7 +51,7 @@ dev = [
 
 [tool.uv.sources]
 # The SDK at the sdk-python main commit whose api-contract.pin this repo's api-contract.pin copies.
-poli-page = { git = "https://github.com/poli-page/sdk-python", rev = "4665a67c183ef80a39d511dd76bde19d9aa14cf8" }
+poli-page = { git = "https://github.com/poli-page/sdk-python", rev = "1e0fdc1b13f28aea4b4004cd805fe872474b81b9" }
 
 [project.urls]
 Homepage = "https://poli.page"

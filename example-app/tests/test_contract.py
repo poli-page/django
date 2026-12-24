@@ -8,22 +8,22 @@ CI copies the pinned `contract.json` with the `poli-page/api-contract` action an
 - the app's SDK is pointed at it through the integration's own settings
   (`POLI_PAGE["BASE_URL"]`, with a sandbox test key in `POLI_PAGE["API_KEY"]`);
 - the case's `request` goes through Django's test client, and the app's answer (status,
-  `Location`, media type, JSON body) and the SDK's recorded requests are compared with
-  `expect`.
+  `Location`, media type, body) and the SDK's recorded requests are compared with `expect`.
 
 The SDK keeps its default retry settings: the cases count its attempts. `kind: "sdk"` cases
 are the SDK's own and are ignored here. The answer's JSON is the error handler's
 `to_payload()` body, compared as is: no `policy.normalizations` entry applies to it.
 
-`contract-skip.json` maps the case ids allowed to fail to the reason. A listed case that
-passes, or a listed id that is not an `impl` case of the contract, fails the run.
+Every `impl` case must pass: `test_every_case_passed` compares the ids that passed with the
+ids the contract lists, so it also fails after a filtered run that leaves some out.
 
 Locally, from `example-app/`: `POLI_CONTRACT=/path/to/contract.json uv run pytest`. Without
-it the module is skipped, except in CI, where a missing contract is an error.
+it the module fails.
 """
 
 from __future__ import annotations
 
+import base64
 import json
 import os
 import re
@@ -36,9 +36,7 @@ from django.conf import settings
 from django.test import Client, override_settings
 from mock_api import TEST_API_KEY, ContractError, MockServer, RecordedRequest, substitute
 
-KNOWN_FORMAT_VERSION = 2
-
-SKIP_LIST_PATH = Path(__file__).with_name("contract-skip.json")
+KNOWN_FORMAT_VERSION = 4
 
 
 def _load_contract(path: str) -> dict[str, Any]:
@@ -55,18 +53,6 @@ def _load_contract(path: str) -> dict[str, Any]:
             f"(this test reads format {KNOWN_FORMAT_VERSION}): update tests/test_contract.py"
         )
     return contract
-
-
-def _load_skip_list() -> dict[str, str]:
-    parsed: object = json.loads(SKIP_LIST_PATH.read_text(encoding="utf-8"))
-    if not isinstance(parsed, dict):
-        raise ContractError("tests/contract-skip.json must be an object of case id to reason")
-    skip: dict[str, str] = {}
-    for case_id, reason in cast(dict[str, object], parsed).items():
-        if not isinstance(reason, str) or not reason.strip():
-            raise ContractError(f'tests/contract-skip.json: "{case_id}" needs a reason')
-        skip[case_id] = reason
-    return skip
 
 
 # ---------------------------------------------------------------------------
@@ -135,6 +121,8 @@ def _run_case(case: Mapping[str, Any]) -> None:
             response = Client(raise_request_exception=False).generic(
                 cast(str, request["method"]), cast(str, request["path"])
             )
+            body = response.getvalue()  # joins the chunks of a streamed answer
+            response.close()
     finally:
         server.close()
     if server.errors:
@@ -146,11 +134,16 @@ def _run_case(case: Mapping[str, Any]) -> None:
         actual["location"] = response.get("Location")
     if "contentType" in expect:
         actual["contentType"] = _media_type(response.get("Content-Type"))
+    if "base64" in expect or "text" in expect:
+        if "base64" in expect:
+            actual["base64"] = base64.b64encode(body).decode()
+        if "text" in expect:
+            actual["text"] = body.decode(errors="replace")
     if "json" in expect:
         try:
-            actual["json"] = json.loads(response.content)
+            actual["json"] = json.loads(body)
         except ValueError:
-            actual["json"] = f"body is not JSON: {response.content[:200]!r}"
+            actual["json"] = f"body is not JSON: {body[:200]!r}"
     if "requests" in expect:
         actual["requests"] = _describe_requests(server.requests, expect["requests"])
     assert actual == expect
@@ -163,43 +156,29 @@ def _run_case(case: Mapping[str, Any]) -> None:
 _CONTRACT_PATH = os.environ.get("POLI_CONTRACT")
 
 if not _CONTRACT_PATH:
-    if os.environ.get("CI"):
 
-        def test_poli_contract_is_set() -> None:
-            pytest.fail(
-                'POLI_CONTRACT is not set: in CI the "API contract" step must provide '
-                "contract.json (poli-page/api-contract action, output `path`)"
-            )
-
-    else:
-        pytest.skip(
-            "API contract: set POLI_CONTRACT to a contract.json path to run it",
-            allow_module_level=True,
+    def test_poli_contract_is_set() -> None:
+        pytest.fail(
+            "POLI_CONTRACT is not set: set it to the path of the contract.json of the commit "
+            "api-contract.pin names"
         )
 
 else:
     CONTRACT = _load_contract(_CONTRACT_PATH)
-    SKIP = _load_skip_list()
     ALL_CASES = cast(list[dict[str, Any]], CONTRACT["cases"])
     IMPL_CASES = [c for c in ALL_CASES if c.get("kind") == "impl"]
+    PASSED: set[str] = set()
 
     def test_contract_has_impl_cases_and_known_kinds() -> None:
         assert IMPL_CASES, 'the contract has no kind "impl" case'
         unknown = [c.get("kind") for c in ALL_CASES if c.get("kind") not in ("sdk", "impl")]
         assert unknown == [], 'case kinds other than "sdk" and "impl"'
 
-    def test_skip_list_names_only_impl_cases() -> None:
-        unknown = sorted(set(SKIP) - {c["id"] for c in IMPL_CASES})
-        assert unknown == [], "not impl cases of the contract: remove them from contract-skip.json"
-
     @pytest.mark.parametrize("case", [pytest.param(c, id=c["id"]) for c in IMPL_CASES])
     def test_case(case: dict[str, Any]) -> None:
-        reason = SKIP.get(case["id"])
-        if reason is None:
-            _run_case(case)
-            return
-        try:
-            _run_case(case)
-        except AssertionError:
-            pytest.xfail(f"listed in tests/contract-skip.json: {reason}")
-        pytest.fail(f"{case['id']} passes now: remove it from tests/contract-skip.json")
+        _run_case(case)
+        PASSED.add(case["id"])
+
+    def test_every_case_passed() -> None:
+        expected = {c["id"] for c in IMPL_CASES}
+        assert sorted(PASSED ^ expected) == [], "impl cases that did not pass"
