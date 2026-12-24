@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import dataclasses
 from pathlib import Path
-from typing import Literal, cast
+from typing import Any, Literal, cast
 
 from django.http import (
     FileResponse,
@@ -64,6 +64,25 @@ def demo_manifest(request: HttpRequest) -> FileResponse:
     )
 
 
+def _wire(value: object) -> Any:
+    """An SDK result with the API's own names: dataclass fields in camelCase.
+
+    Private fields (the descriptor's `_client`) are left out. Dicts, such as `metadata`,
+    go as they are.
+    """
+    if isinstance(value, list):
+        return [_wire(item) for item in value]
+    if not dataclasses.is_dataclass(value):
+        return value
+    answer: dict[str, Any] = {}
+    for field in dataclasses.fields(value):
+        if not field.name.startswith("_"):
+            first, *rest = field.name.split("_")
+            name = first + "".join(word.capitalize() for word in rest)
+            answer[name] = _wire(getattr(value, field.name))
+    return answer
+
+
 # Step 1: render.pdf
 def render_pdf(request: HttpRequest) -> HttpResponse:
     pdf = client.render.pdf(_render_input(request))
@@ -95,17 +114,7 @@ def render_to_file(request: HttpRequest) -> JsonResponse:
 # Step 4: render.document
 def document_create(request: HttpRequest) -> JsonResponse:
     descriptor = client.render.document(_render_input(request))
-    return JsonResponse(
-        {
-            "id": descriptor.document_id,
-            "document_id": descriptor.document_id,
-            "page_count": descriptor.page_count,
-            "size_bytes": descriptor.size_bytes,
-            "environment": descriptor.environment,
-            "expires_at": descriptor.expires_at,
-            "presigned_pdf_url": descriptor.presigned_pdf_url,
-        }
-    )
+    return JsonResponse({**_wire(descriptor), "id": descriptor.document_id})
 
 
 # Steps 5 + 8: documents.get (GET) + documents.delete (DELETE) share the URL.
@@ -139,24 +148,7 @@ def document_thumbnails(request: HttpRequest, doc_id: str) -> JsonResponse:
     if image_format:
         options["format"] = cast(Literal["png", "jpeg", "webp"], image_format)
     thumbs = client.documents.thumbnails(doc_id, options)
-    return JsonResponse(
-        {
-            "count": len(thumbs),
-            "thumbnails": [
-                {
-                    "page": t.page,
-                    "width": t.width,
-                    "height": t.height,
-                    "content_type": t.content_type,
-                    "base64": t.data,
-                    # The demo page reads these two keys.
-                    "contentType": t.content_type,
-                    "data": t.data,
-                }
-                for t in thumbs
-            ],
-        }
-    )
+    return JsonResponse(_wire(thumbs), safe=False)
 
 
 # Step 7: documents.preview
@@ -167,7 +159,7 @@ def document_preview(request: HttpRequest, doc_id: str) -> HttpResponse:
 
 # Step 8b: documents.proof
 def document_proof(request: HttpRequest, doc_id: str) -> JsonResponse:
-    return JsonResponse(dataclasses.asdict(client.documents.proof(doc_id)))
+    return JsonResponse(_wire(client.documents.proof(doc_id)))
 
 
 # Step 8c: documents.verify, on the SHA-256 of the stored PDF: is it one the API issued?
@@ -175,12 +167,12 @@ def document_verify(request: HttpRequest, doc_id: str) -> JsonResponse:
     descriptor = client.documents.get(doc_id)
     if descriptor.sha256 is None:
         return _error("The API did not send a SHA-256 for this document.", 409)
-    return JsonResponse(dataclasses.asdict(client.documents.verify(descriptor.sha256)))
+    return JsonResponse(_wire(client.documents.verify(descriptor.sha256)))
 
 
 # Step 8d: auth.whoami
 def whoami(request: HttpRequest) -> JsonResponse:
-    return JsonResponse(dataclasses.asdict(client.auth.whoami()))
+    return JsonResponse(_wire(client.auth.whoami()))
 
 
 # Step 9: deliberate 404 TEMPLATE_NOT_FOUND (getting-started has no such template).

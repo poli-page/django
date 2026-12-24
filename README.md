@@ -33,7 +33,7 @@
 
 - Python 3.11+
 - Django 4.2 LTS, 5.0, 5.1, 5.2 LTS, or 6.0
-- The `poli-page` Python SDK 0.17.x (installed with the app, `poli-page>=0.17,<0.18`; the unreleased `main` already requires 0.19, see the [Changelog](CHANGELOG.md))
+- The `poli-page` Python SDK 0.17.x (installed with the app, `poli-page>=0.17,<0.18`; the unreleased `main` already requires 0.29, see the [Changelog](CHANGELOG.md))
 - A Poli Page API key (`pp_{environment}_…`, see [API keys](#api-keys))
 
 ## Install
@@ -235,7 +235,7 @@ uv run python manage.py runserver
 | 0.15.x | 0.15.x | 4.2 LTS, 5.0, 5.1, 5.2 LTS, 6.0 | 3.11, 3.12, 3.13 (Django 6.0: 3.12+) |
 | 0.13.x | 0.13.x | 4.2 LTS, 5.0, 5.1, 5.2 LTS, 6.0 | 3.11, 3.12, 3.13 (Django 6.0: 3.12+) |
 
-`main` is unreleased: it requires `poli-page>=0.19,<0.20`, installed from sdk-python main, and no release is cut from it until the SDK and the API contract are released on one minor. The package shares its major.minor with the Poli Page API and requires the `poli-page` SDK of the same minor (see [RELEASING.md](RELEASING.md#versions)). It follows the Django supported-versions policy; releases drop a Django row when upstream marks it end-of-life.
+`main` is unreleased: it requires `poli-page>=0.29,<0.30`, installed from sdk-python main, and no release is cut from it until the SDK and the API contract are released on one minor. The package shares its major.minor with the Poli Page API and requires the `poli-page` SDK of the same minor (see [RELEASING.md](RELEASING.md#versions)). It follows the Django supported-versions policy; releases drop a Django row when upstream marks it end-of-life.
 
 ## Contributing
 
@@ -251,7 +251,7 @@ uv sync
 POLI_CONTRACT=<path to contract.json> uv run pytest
 ```
 
-Without `POLI_CONTRACT` the test is skipped (in CI it fails). `example-app/tests/contract-skip.json` lists the cases allowed to fail, each with its reason.
+Every `impl` case must pass, and without `POLI_CONTRACT` the test fails.
 
 ## License
 

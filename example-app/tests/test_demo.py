@@ -137,7 +137,7 @@ def test_thumbnails_pass_width_and_format_to_the_sdk(query: str, sent: dict[str,
     assert response.status_code == 200
     assert server.requests[0].path == "/v1/documents/doc_abc123/thumbnails"
     assert _sent(server) == sent
-    assert json.loads(body)["thumbnails"][0]["width"] == 100
+    assert json.loads(body)[0]["width"] == 100
 
 
 @pytest.mark.parametrize(
@@ -252,7 +252,7 @@ def test_the_proof_route_answers_the_proof_and_its_jws() -> None:
     answer = json.loads(body)
     assert answer["jws"] == "a.b.c"
     assert answer["proof"]["document"]["id"] == "doc_abc123"
-    assert answer["proof"]["hashes"]["pdf_sha256"] == SHA256
+    assert answer["proof"]["hashes"]["pdfSha256"] == SHA256
 
 
 def test_the_verify_route_looks_up_the_hash_of_the_stored_pdf() -> None:
@@ -272,7 +272,7 @@ def test_the_verify_route_looks_up_the_hash_of_the_stored_pdf() -> None:
     ]
     assert json.loads(server.requests[1].body) == {"sha256": SHA256}
     [match] = json.loads(body)["matches"]
-    assert match["document_id"] == "doc_abc123"
+    assert match["documentId"] == "doc_abc123"
     assert match["state"] == "available"
 
 
@@ -294,6 +294,7 @@ def test_the_me_route_answers_the_identity_of_the_key() -> None:
     assert server.requests[0].path == "/v1/me"
     answer = json.loads(body)
     assert answer["org"]["slug"] == "acme"
+    assert answer["auth"]["keyType"] == "standard"
     assert answer["key"]["preview"] == "pp_sandbox_3f9a...d7e8"
 
 
@@ -413,7 +414,20 @@ def test_kit_files_match_their_stamp() -> None:
 def test_store_answers_the_id_key_the_page_reads() -> None:
     _, body, _ = request_django("POST", "/documents", [{"status": 200, "json": DESCRIPTOR}])
 
-    assert json.loads(body)["id"] == "doc_abc123"
+    answer = json.loads(body)
+    assert answer["id"] == answer["documentId"] == "doc_abc123"
+    assert answer["pageCount"] == 1
+
+
+def test_store_answers_the_diagnostics_of_the_render() -> None:
+    clipped = {"kind": "clipped", "message": "Text was clipped.", "elementId": "total"}
+    _, body, _ = request_django(
+        "POST",
+        "/documents",
+        [{"status": 200, "json": {**DESCRIPTOR, "diagnostics": [clipped]}}],
+    )
+
+    assert json.loads(body)["diagnostics"] == [{**clipped, "path": None}]
 
 
 def test_thumbnails_answer_the_keys_the_page_reads() -> None:
@@ -421,6 +435,6 @@ def test_thumbnails_answer_the_keys_the_page_reads() -> None:
         "GET", "/documents/doc_abc123/thumbnails", [{"status": 200, "json": THUMBNAILS}]
     )
 
-    thumbnail = json.loads(body)["thumbnails"][0]
-    assert thumbnail["data"] == thumbnail["base64"] == "AAAA"
-    assert thumbnail["contentType"] == thumbnail["content_type"] == "image/webp"
+    [thumbnail] = json.loads(body)
+    assert thumbnail["data"] == "AAAA"
+    assert thumbnail["contentType"] == "image/webp"
