@@ -3,7 +3,7 @@ from the query; a call without parameters keeps the default input.
 
 `/` answers the vendored `poli-demo/` page, `/demo-manifest.json` the manifest it reads: each
 manifest `code` is the handler's own source, `version` the locked SDK version, and the vendored
-files match their stamp.
+files match their stamp. `README.md` lists every route of `demo/urls.py`.
 """
 
 from __future__ import annotations
@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from demo.urls import urlpatterns
 from django.test import Client
 from django.urls import resolve
 from mock_api import (
@@ -433,3 +434,17 @@ def test_thumbnails_answer_the_keys_the_page_reads() -> None:
     [thumbnail] = json.loads(body)
     assert thumbnail["data"] == "AAAA"
     assert thumbnail["contentType"] == "image/webp"
+
+
+ROUTES = [
+    str(entry.pattern).replace("<str:doc_id>", "<id>")
+    for entry in urlpatterns
+    if entry.name != "poli_demo"  # a regex, not a path an app README can name
+]
+
+
+@pytest.mark.parametrize("route", ROUTES)
+def test_readme_route_table_lists_the_route(route: str) -> None:
+    readme = (APP_DIR / "README.md").read_text(encoding="utf-8")
+
+    assert re.search(rf"^\|[^|]*\| `[A-Z]+ /{re.escape(route)}` \|", readme, re.M)

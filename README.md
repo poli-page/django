@@ -103,7 +103,7 @@ When `ON_RETRY` or `ON_ERROR` is unset, the SDK hooks dispatch through Django si
 | `django_poli_page.client` | Lazy `PoliPage` singleton, built on first attribute access. |
 | `django_poli_page.http.pdf_response` | Wrap PDF bytes in an `HttpResponse` with PDF headers and disposition. |
 | `django_poli_page.http.pdf_stream_response` | Stream a PDF in a `StreamingHttpResponse`. Pass the SDK stream as is, `pdf_stream_response(client.render.pdf_stream(input))`: the render and the download start in the view, so an SDK error reaches the error handler instead of a 200 PDF that has already started. |
-| `django_poli_page.http.preview_response` | Return a stored document's HTML (`client.documents.preview(id)`) as `text/html`. |
+| `django_poli_page.http.preview_response` | Return a preview's HTML as `text/html`: `client.render.preview(input)`, or `client.documents.preview(id)` for a stored document. |
 | `django_poli_page.http.document_redirect_response` | Redirect (302 or 301) to a document's presigned PDF URL. |
 | `django_poli_page.middleware.PoliPageErrorMiddleware` | Error handler, on by default: answers a `PoliPageError` as JSON. |
 | `django_poli_page.signals.poli_page_retry` | Sent before each SDK retry sleep with the `RetryEvent`. |
@@ -148,7 +148,7 @@ Catch one in the view when a route needs its own answer, as [`error_views.py`](h
 
 ## Example app
 
-A runnable Django 5 project under [`example-app/`](example-app/) covers every public method of the SDK through `django-poli-page`, with an interactive dashboard at `/` and one route for each demo call:
+A runnable Django 5 project under [`example-app/`](example-app/) calls the SDK through `django-poli-page`, with an interactive dashboard at `/` and one route for each demo call:
 
 | Route | SDK call |
 | --- | --- |
@@ -178,7 +178,7 @@ uv run python manage.py runserver
 ## Going further
 
 - Streaming large PDFs through `pdf_stream_response`: [Responses](https://poli-page.github.io/django/concepts/responses/).
-- Document workflow: create, fetch and thumbnails are SDK calls, see the [Python SDK documentation](https://poli-page.github.io/sdk-python/); presigned-URL redirects and previews: [Responses](https://poli-page.github.io/django/concepts/responses/).
+- Document workflow: the stored-document calls are the SDK's, see its [Methods](https://github.com/poli-page/sdk-python#methods) reference and the [Python SDK documentation](https://poli-page.github.io/sdk-python/); presigned-URL redirects and previews: [Responses](https://poli-page.github.io/django/concepts/responses/).
 - Signals: wiring `poli_page_retry` and `poli_page_error` into logging or metrics: [Observability](https://poli-page.github.io/django/production/observability/).
 - Swapping the underlying `httpx.Client` for connection-pool tuning or instrumentation: [Configuration](https://poli-page.github.io/django/concepts/configuration/).
 

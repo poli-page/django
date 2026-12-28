@@ -1,6 +1,6 @@
 # `django-poli-page` example project
 
-Minimal Django 5 project demonstrating every public method of the Poli Page Python SDK through `django-poli-page`. Each route is one step of the nine-step demo contract in [poli-page/django#2](https://github.com/poli-page/django/issues/2).
+Minimal Django 5 project demonstrating the Poli Page Python SDK through `django-poli-page`, with one route for each demo call. The numbered steps started as the demo contract in [poli-page/django#2](https://github.com/poli-page/django/issues/2); the SDK's [Methods](https://github.com/poli-page/sdk-python#methods) reference lists every method.
 
 ## Setup
 
@@ -18,7 +18,7 @@ Then open <http://localhost:8000/> — the Poli Page demo explorer: pick a call,
 
 Known limit: the page runs each call with `fetch`, and `GET /documents/<id>` answers a `302` to the presigned storage URL, which a cross-origin `fetch` cannot read when the storage sends no CORS headers; the page may then show that call as failed. `curl -L` or opening the URL in the browser follows the redirect.
 
-## Routes (demo steps 1–9)
+## Routes
 
 | Demo step | URL | View |
 |---|---|---|
@@ -27,15 +27,19 @@ Known limit: the page runs each call with `fetch`, and `GET /documents/<id>` ans
 | (UI) | `GET /poli-demo/<path>` | `django.views.static.serve` (the kit's files) |
 | 1. `render.pdf` | `GET /render/pdf` | `render_pdf` |
 | 2. `render.pdf_stream` | `GET /render/stream` | `render_stream` |
+| 2b. `render.preview` | `GET /render/preview` | `render_preview` |
 | 3. `render_to_file` | `POST /render/file` | `render_to_file` |
 | 4. `render.document` | `POST /documents` | `document_create` |
 | 5. `documents.get` | `GET /documents/<id>` | `document_handle` |
 | 6. `documents.thumbnails` | `GET /documents/<id>/thumbnails` | `document_thumbnails` |
 | 7. `documents.preview` | `GET /documents/<id>/preview` | `document_preview` |
 | 8. `documents.delete` | `DELETE /documents/<id>` | `document_handle` |
+| 8b. `documents.proof` | `GET /documents/<id>/proof` | `document_proof` |
+| 8c. `documents.get`, then `documents.verify` | `GET /documents/<id>/verify` | `document_verify` |
+| 8d. `auth.whoami` | `GET /me` | `whoami` |
 | 9. Error handling | `GET /errors/not-found` | `error_not_found` |
 
-The four render routes (`/render/pdf`, `/render/stream`, `/render/file`, `/documents`) read the optional query parameters `project`, `template` and `name`, defaulting to `getting-started`, `welcome` and `SDK Demo`; the SDK input is `{ project, template, data: { name } }`. `GET /documents/<id>/thumbnails` reads the optional `width` (64 to 1200, default 240) and `format` (`png`, `jpeg`, `webp`); a value out of range answers `400` with `{"error": …}`. Without parameters, every render uses the `getting-started` project's `welcome` template, provisioned into the `sandbox` environment of every organization. The key's environment selects the published copy, so no input carries a version. `GET /documents/<id>` answers a `302` redirect to the document's presigned PDF URL. `GET /errors/not-found` renders the template `does-not-exist` with data `{}` and does not catch the error: django-poli-page's error handler, on by default, answers `404` with the error's `to_payload()` body, `{"code": "TEMPLATE_NOT_FOUND", "message": …, "status": 404, "requestId": …}`.
+The five render routes (`/render/pdf`, `/render/stream`, `/render/preview`, `/render/file`, `/documents`) read the optional query parameters `project`, `template` and `name`, defaulting to `getting-started`, `welcome` and `SDK Demo`; the SDK input is `{ project, template, data: { name } }`. `GET /documents/<id>/thumbnails` reads the optional `width` (64 to 1200, default 240) and `format` (`png`, `jpeg`, `webp`); a value out of range answers `400` with `{"error": …}`. Without parameters, every render uses the `getting-started` project's `welcome` template, provisioned into the `sandbox` environment of every organization. The key's environment selects the published copy, so no input carries a version. `GET /documents/<id>` answers a `302` redirect to the document's presigned PDF URL. `GET /errors/not-found` renders the template `does-not-exist` with data `{}` and does not catch the error: django-poli-page's error handler, on by default, answers `404` with the error's `to_payload()` body, `{"code": "TEMPLATE_NOT_FOUND", "message": …, "status": 404, "requestId": …}`.
 
 ## Snippets
 

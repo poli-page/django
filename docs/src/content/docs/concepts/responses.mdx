@@ -33,7 +33,7 @@ Do not open the stream inside a generator. An error raised once the body is stre
 
 ## HTML preview
 
-`preview_response(preview)` takes the result of `client.documents.preview(id)` and returns its `html` as `text/html; charset=utf-8`, with `Cache-Control: private, no-store` and `X-Content-Type-Options: nosniff`.
+`preview_response(preview)` takes the result of `client.render.preview(input)` or `client.documents.preview(id)` and returns its `html` as `text/html; charset=utf-8`, with `Cache-Control: private, no-store` and `X-Content-Type-Options: nosniff`.
 
 ## Redirect to a stored document
 
