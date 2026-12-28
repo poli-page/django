@@ -6,7 +6,10 @@ django-poli-page shares its major.minor with the Poli Page API, and integration 
 requires the poli-page SDK 0.N.x. This script:
 
 - fails unless pyproject.toml and example-app/pyproject.toml require poli-page as
-  `>=X.Y,<X.(Y+1)` (or `>=X.Y.Z,<X.(Y+1)`) with the release's major.minor;
+  `>=X.Y,<X.(Y+1)` (or `>=X.Y.Z,<X.(Y+1)`) with the release's major.minor, and neither takes
+  it from `[tool.uv.sources]`;
+- fails unless README.md and the docs name the release's major.minor, and no longer the
+  previous one outside their compatibility tables;
 - reads the contract commit pinned in api-contract.pin (never its `vX.Y.Z` label), lists
   the contract repository's tags, and fails unless that commit carries a stable tag vX.Y.Z
   with the release's major.minor.
@@ -31,6 +34,14 @@ from packaging.version import InvalidVersion, Version
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 MANIFESTS = ("pyproject.toml", "example-app/pyproject.toml")
+DOCS = "docs/src/content/docs"
+# The pages that state the versions a release works with.
+VERSION_PAGES = (
+    "README.md",
+    f"{DOCS}/getting-started/install.mdx",
+    f"{DOCS}/reference/sdk.mdx",
+    f"{DOCS}/support/changelog.mdx",
+)
 DEFAULT_REMOTE = "https://github.com/poli-page/api-contract.git"
 SDK = "poli-page"
 
@@ -117,6 +128,21 @@ def stable_tags(ls_remote: str, sha: str) -> list[str]:
     return sorted(tags, key=_tag_key)
 
 
+def check_sdk_source() -> None:
+    """Neither manifest takes the SDK from elsewhere than PyPI.
+
+    The tests would run on another SDK than the one the release installs.
+    """
+    for name in MANIFESTS:
+        data = tomllib.loads((REPO_ROOT / name).read_text(encoding="utf-8"))
+        sources = data.get("tool", {}).get("uv", {}).get("sources", {})
+        if any(canonicalize_name(source) == SDK for source in sources):
+            raise CheckError(
+                f"{name} takes {SDK} from [tool.uv.sources], not from PyPI: "
+                "remove it, then run uv lock"
+            )
+
+
 def check_sdk(version: str, minor: tuple[int, int]) -> None:
     wanted = _requirement_text(minor)
     for name in MANIFESTS:
@@ -133,6 +159,45 @@ def check_sdk(version: str, minor: tuple[int, int]) -> None:
                 f"major.minor: require {SDK}{wanted}, or release v{_dotted(sdk_minor)}.x"
             )
     print(f"{SDK}{wanted} is required, matching release v{version}")
+
+
+def lines_naming(minor: str, page: Path) -> list[str]:
+    """The lines of a page that name `X.Y`, the rows of a compatibility table aside."""
+    named = re.compile(rf"(?<![0-9.]){re.escape(minor)}(?![0-9])")
+    lines = page.read_text(encoding="utf-8").splitlines()
+    return [
+        f"{_rel(page)}:{number}: {line}"
+        for number, line in enumerate(lines, 1)
+        if named.search(line) and not line.lstrip().startswith("|")
+    ]
+
+
+def check_docs(version: str, minor: tuple[int, int]) -> None:
+    """README.md and the docs name the release's minor, and no longer the one before it."""
+    current = _dotted(minor)
+    for name in VERSION_PAGES:
+        page = REPO_ROOT / name
+        if not page.is_file():
+            raise CheckError(f"{name} not found")
+        if not lines_naming(current, page):
+            raise CheckError(f"{name} does not name {current}: update the versions it states")
+    changelog = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    released = re.findall(r"^## \[(\d+\.\d+)\.", changelog, re.MULTILINE)
+    previous = next((other for other in released if other != current), None)
+    if previous is not None:
+        # The migration guide names past versions on purpose.
+        pages = [p for p in (REPO_ROOT / DOCS).rglob("*.mdx") if p.name != "migration.mdx"]
+        stale = [
+            line
+            for page in [REPO_ROOT / "README.md", *sorted(pages)]
+            for line in lines_naming(previous, page)
+        ]
+        if stale:
+            raise CheckError(
+                f"release v{version} follows {previous}, which these lines still name:\n"
+                + "\n".join(stale)
+            )
+    print(f"README.md and the docs name {current}")
 
 
 def pinned_contract_sha() -> str:
@@ -184,6 +249,8 @@ def main(argv: list[str]) -> int:
         version = argv[0].removeprefix("v")
         minor = release_minor(argv[0])
         check_sdk(version, minor)
+        check_sdk_source()
+        check_docs(version, minor)
         sha = pinned_contract_sha()
         remote = os.environ.get("API_CONTRACT_REMOTE") or DEFAULT_REMOTE
         check_contract(version, minor, list_contract_tags(remote), sha)
