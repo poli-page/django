@@ -1,6 +1,6 @@
 """Demo views — one per SDK step + the / demo page and its manifest.
 
-One view per step of the nine-step demo contract in poli-page/django#2.
+One view per demo call; the numbered steps started as the demo contract in poli-page/django#2.
 """
 
 from __future__ import annotations

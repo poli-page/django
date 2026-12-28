@@ -3,7 +3,8 @@ from the query; a call without parameters keeps the default input.
 
 `/` answers the vendored `poli-demo/` page, `/demo-manifest.json` the manifest it reads: each
 manifest `code` is the handler's own source, `version` the locked SDK version, and the vendored
-files match their stamp. `README.md` lists every route of `demo/urls.py`.
+files match their stamp. `README.md` lists every route of `demo/urls.py` and the method of every
+manifest call.
 """
 
 from __future__ import annotations
@@ -37,11 +38,19 @@ def _sent(server: MockServer) -> dict[str, Any]:
     return body
 
 
+PREVIEW: dict[str, Any] = {
+    "status": 200,
+    "headers": {"content-type": "text/html; charset=utf-8", "x-document-page-count": "1"},
+    "text": "<html><body>preview</body></html>",
+}
+
+
 @pytest.mark.parametrize(
     ("method", "path", "responses"),
     [
         ("GET", "/render/pdf", PDF_STEPS),
         ("GET", "/render/stream", PDF_STEPS),
+        ("GET", "/render/preview", [PREVIEW]),
         ("POST", "/render/file", PDF_STEPS),
         ("POST", "/documents", [{"status": 200, "json": DESCRIPTOR}]),
     ],
@@ -216,27 +225,13 @@ IDENTITY: dict[str, Any] = {
 }
 
 
-def test_render_preview_answers_the_html_of_the_default_input() -> None:
-    response, body, server = request_django(
-        "GET",
-        "/render/preview",
-        [
-            {
-                "status": 200,
-                "headers": {
-                    "content-type": "text/html; charset=utf-8",
-                    "x-document-page-count": "1",
-                },
-                "text": "<html><body>preview</body></html>",
-            }
-        ],
-    )
+def test_render_preview_answers_the_html_of_the_preview() -> None:
+    response, body, server = request_django("GET", "/render/preview", [PREVIEW])
 
     assert response.status_code == 200
     assert response["Content-Type"].startswith("text/html")
     assert body == b"<html><body>preview</body></html>"
     assert server.requests[0].path == "/v1/preview"
-    assert _sent(server) == DEFAULT_INPUT
 
 
 def test_the_proof_route_answers_the_proof_and_its_jws() -> None:
@@ -448,3 +443,11 @@ def test_readme_route_table_lists_the_route(route: str) -> None:
     readme = (APP_DIR / "README.md").read_text(encoding="utf-8")
 
     assert re.search(rf"^\|[^|]*\| `[A-Z]+ /{re.escape(route)}` \|", readme, re.M)
+
+
+@pytest.mark.parametrize("call", CALLS, ids=lambda c: c["id"])
+def test_readme_route_table_lists_the_call(call: dict[str, Any]) -> None:
+    readme = (APP_DIR / "README.md").read_text(encoding="utf-8")
+    route = call["route"].replace("{id}", "<id>")
+
+    assert re.search(rf"^\|[^|]*\| `{call['method']} {re.escape(route)}` \|", readme, re.M)
