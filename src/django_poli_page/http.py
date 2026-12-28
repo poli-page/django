@@ -84,7 +84,7 @@ def pdf_stream_response(
 
 
 def preview_response(preview: DocumentPreviewResult) -> HttpResponse:
-    """Return a stored document's HTML (``client.documents.preview(id)``) as an HttpResponse."""
+    """Return a preview's HTML (``render.preview`` or ``documents.preview``) as an HttpResponse."""
     response = HttpResponse(preview.html, content_type="text/html; charset=utf-8")
     response["Cache-Control"] = "private, no-store"
     response["X-Content-Type-Options"] = "nosniff"

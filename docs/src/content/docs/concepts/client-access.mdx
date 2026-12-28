@@ -10,7 +10,7 @@ The integration binds one SDK client for the whole process: `django_poli_page.cl
 
 ## The client singleton
 
-`client` is a `PoliPage` object from the `poli-page` SDK, wrapped in Django's `SimpleLazyObject`. Importing it costs nothing: the client is built from `POLI_PAGE` on the first attribute access, then reused. It is the SDK's own object, so `client.render` offers `pdf`, `pdf_stream` and `document`, and `client.documents` offers `get`, `preview`, `thumbnails` and `delete`.
+`client` is a `PoliPage` object from the `poli-page` SDK, wrapped in Django's `SimpleLazyObject`. Importing it costs nothing: the client is built from `POLI_PAGE` on the first attribute access, then reused. It is the SDK's own object, with its `client.render`, `client.documents` and `client.auth` namespaces: the SDK's [Methods](https://github.com/poli-page/sdk-python#methods) reference lists what each one offers.
 
 The client is synchronous and keeps an `httpx` connection pool. Reuse it, and do not build a second `PoliPage` in a view.
 
