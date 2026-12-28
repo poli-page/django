@@ -151,6 +151,11 @@ def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     (tmp_path / "pyproject.toml").write_text(_manifest("poli-page>=0.13,<0.14"))
     (tmp_path / "example-app" / "pyproject.toml").write_text(_manifest("poli-page>=0.13,<0.14"))
     (tmp_path / "api-contract.pin").write_text(f"{SHA} v0.13.0\n")
+    (tmp_path / "CHANGELOG.md").write_text("## [Unreleased]\n\n## [0.13.0]\n\n## [0.12.1]\n")
+    for name in crv.VERSION_PAGES:
+        page = tmp_path / name
+        page.parent.mkdir(parents=True, exist_ok=True)
+        page.write_text("Requires the SDK 0.13.x.\n\n| 0.13.x |\n| 0.12.x |\n")
     monkeypatch.setattr(crv, "REPO_ROOT", tmp_path)
     tags = f"{'b' * 40}\trefs/tags/v0.13.0\n{SHA}\trefs/tags/v0.13.0^{{}}\n"
     tags += f"{OTHER_SHA}\trefs/tags/v0.12.0^{{}}\n"
@@ -162,6 +167,7 @@ def test_main_passes(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert crv.main(["v0.13.0"]) == 0
     assert capsys.readouterr().out.splitlines() == [
         "poli-page>=0.13,<0.14 is required, matching release v0.13.0",
+        "README.md and the docs name 0.13",
         "API contract v0.13.0 (1f705b3c) matches release v0.13.0",
     ]
 
@@ -196,6 +202,41 @@ def test_main_refuses_a_missing_requirement(repo: Path, capsys: pytest.CaptureFi
     (repo / "pyproject.toml").write_text('[project]\nname = "x"\ndependencies = ["django"]\n')
 
     assert "pyproject.toml does not require poli-page" in _fails(capsys, ["v0.13.0"])
+
+
+@pytest.mark.parametrize("name", crv.MANIFESTS)
+def test_main_refuses_an_sdk_taken_from_git(
+    repo: Path, capsys: pytest.CaptureFixture[str], name: str
+) -> None:
+    source = '[tool.uv.sources]\nPoli_Page = { git = "https://example.test/sdk", rev = "abc" }\n'
+    (repo / name).write_text(_manifest("poli-page>=0.13,<0.14") + source)
+
+    assert _fails(capsys, ["v0.13.0"]) == (
+        f"check-release-versions: {name} takes poli-page from [tool.uv.sources], not from PyPI: "
+        "remove it, then run uv lock"
+    )
+
+
+@pytest.mark.parametrize("name", crv.VERSION_PAGES)
+def test_main_refuses_a_page_without_the_release_minor(
+    repo: Path, capsys: pytest.CaptureFixture[str], name: str
+) -> None:
+    (repo / name).write_text("Requires the SDK 1.0.13 or 0.130.\n\n| 0.13.x |\n")
+
+    assert f"{name} does not name 0.13: update" in _fails(capsys, ["v0.13.0"])
+
+
+def test_main_refuses_a_line_naming_the_previous_minor(
+    repo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    page = repo / crv.DOCS / "concepts.mdx"
+    page.write_text("Since the SDK\n`v0.12.1`.\n")
+    (repo / crv.DOCS / "support" / "migration.mdx").write_text("From 0.12 to 0.13.\n")
+
+    assert _fails(capsys, ["v0.13.0"]) == (
+        "check-release-versions: release v0.13.0 follows 0.12, which these lines still name:\n"
+        f"{crv.DOCS}/concepts.mdx:2: `v0.12.1`."
+    )
 
 
 def test_main_does_not_trust_the_pin_label(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
