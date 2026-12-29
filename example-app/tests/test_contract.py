@@ -275,9 +275,12 @@ else:
         contract = {**CONTRACT, "implDemo": {**CONTRACT["implDemo"], "documents.get": route}}
         extended = tmp_path / "contract.json"
         extended.write_text(json.dumps(contract), encoding="utf-8")
+        commit = (_REPO_ROOT / "api-contract.pin").read_text(encoding="utf-8").split()[0]
 
+        # The extended copy is itself refused: `docs` wants the pinned contract.
         assert _check_docs(check_consumer, release_history, extended) == (
             1,
             "README.md: GET /left/behind is not documented\n"
-            "docs/src/content/docs: GET /left/behind is not documented\n",
+            "docs/src/content/docs: GET /left/behind is not documented\n"
+            f"{extended} is not the contract.json of poli-page/api-contract at {commit}\n",
         )
