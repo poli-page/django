@@ -6,6 +6,7 @@ One view per demo call; the numbered steps started as the demo contract in poli-
 from __future__ import annotations
 
 import dataclasses
+import re
 from pathlib import Path
 from typing import Any, Literal, cast
 
@@ -34,7 +35,6 @@ DEFAULT_PROJECT = "getting-started"
 DEFAULT_TEMPLATE = "welcome"
 DEFAULT_NAME = "SDK Demo"
 
-THUMBNAIL_WIDTH_RANGE = range(64, 1201)
 THUMBNAIL_FORMATS = ("png", "jpeg", "webp")
 
 
@@ -141,14 +141,9 @@ def _invalid(message: str) -> BadRequestError:
 def document_thumbnails(request: HttpRequest, doc_id: str) -> JsonResponse:
     width = request.GET.get("width")
     image_format = request.GET.get("format")
-    if width:
-        if not width.removeprefix("-").isdecimal():
-            raise _invalid("width must be an integer")
-        if len(width) > 4 or int(width) not in THUMBNAIL_WIDTH_RANGE:
-            raise _invalid(
-                f"width must be an integer from {THUMBNAIL_WIDTH_RANGE.start} "
-                f"to {THUMBNAIL_WIDTH_RANGE.stop - 1}"
-            )
+    # The API owns the bounds. The length: `int` refuses a string of thousands of digits.
+    if width and not re.fullmatch(r"-?[0-9]{1,18}", width):
+        raise _invalid("width must be an integer")
     if image_format and image_format not in THUMBNAIL_FORMATS:
         raise _invalid(f"format must be one of {', '.join(THUMBNAIL_FORMATS)}")
     options: ThumbnailOptions = {}

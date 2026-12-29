@@ -226,6 +226,9 @@ else:
     def test_demo_manifest_equals_impl_demo(check_consumer: Path) -> None:
         assert _check(check_consumer, "manifest", str(MANIFEST_FILE)) == (0, "")
 
+    def test_sdk_pin_tests_the_pinned_contract(check_consumer: Path) -> None:
+        assert _check(check_consumer, "pins", "--sdk", "poli-page/sdk-python") == (0, "")
+
     def test_extra_demo_route_fails(check_consumer: Path, tmp_path: Path) -> None:
         manifest = json.loads(MANIFEST_FILE.read_text(encoding="utf-8"))
         manifest["calls"].append(

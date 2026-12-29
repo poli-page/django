@@ -9,6 +9,7 @@ All notable changes to `django-poli-page` are documented here. Format follows [K
 - A unit test checks that `sdk.pin` equals the `rev` of the `poli-page` git source in both manifests, and that neither exists without the other.
 
 ### Changed
+- Example app: `GET /documents/{id}/thumbnails` sends any integer `width` to the API, which owns its bounds. It refused a width outside 64 to 1200, which the API accepts from 50 to 2000.
 - Docs: the Install, Quick start, Client access, Configuration and Responses pages show code from the files of `example-app/snippets/`, which the example app's tests run, and the README links to those files in place of its Python blocks.
 - Docs: the Errors, Observability, Testing and API pages show code from the files of `example-app/snippets/` too. The declarations on the API page are compared with the package's signatures, and the Testing page's tests are tests of the example app, on the Quick start view.
 - The version is `0.32.0.dev0`, so the repository test that requires the SDK of the package's own minor holds while `main` requires the unreleased SDK 0.32.
