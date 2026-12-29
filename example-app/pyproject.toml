@@ -6,14 +6,14 @@ requires-python = ">=3.11"
 dependencies = [
     "django>=5.0",
     "django-poli-page",
-    "poli-page>=0.29,<0.30",
+    "poli-page>=0.32,<0.33",
 ]
 
 [tool.uv.sources]
 # The integration always installs from the parent checkout.
 django-poli-page = { path = "..", editable = true }
 # The SDK at the sdk-python main commit whose api-contract.pin this repo's api-contract.pin copies.
-poli-page = { git = "https://github.com/poli-page/sdk-python", rev = "d5419644ef5d282e0dda01efebdcc0fd61f71928" }
+poli-page = { git = "https://github.com/poli-page/sdk-python", rev = "6ddabe0017dbd85a1b5ed4d78ddeefdd2cfb65fb" }
 
 [dependency-groups]
 # The contract test (tests/test_contract.py) runs the app under pytest-django.

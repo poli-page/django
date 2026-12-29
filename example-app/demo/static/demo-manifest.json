@@ -1,7 +1,7 @@
 {
   "framework": "Django",
   "package": "poli-page",
-  "version": "0.29.0",
+  "version": "0.32.0",
   "docs": "https://poli-page.github.io/django/",
   "calls": [
     {
@@ -108,7 +108,7 @@
         "width",
         "format"
       ],
-      "code": "options: ThumbnailOptions = {\"width\": int(width)}\nif image_format:\n    options[\"format\"] = cast(Literal[\"png\", \"jpeg\", \"webp\"], image_format)\nthumbs = client.documents.thumbnails(doc_id, options)",
+      "code": "options: ThumbnailOptions = {}\nif width:\n    options[\"width\"] = int(width)\nif image_format:\n    options[\"format\"] = cast(Literal[\"png\", \"jpeg\", \"webp\"], image_format)\nthumbs = client.documents.thumbnails(doc_id, options)",
       "needsDocument": true
     },
     {
