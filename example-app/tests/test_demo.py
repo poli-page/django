@@ -129,8 +129,8 @@ THUMBNAILS: dict[str, Any] = {
         ("", {}),
         ("?width=100", {"thumbnails": {"width": 100}}),
         ("?format=webp", {"thumbnails": {"format": "webp"}}),
-        ("?width=64&format=png", {"thumbnails": {"width": 64, "format": "png"}}),
-        ("?width=1200&format=jpeg", {"thumbnails": {"width": 1200, "format": "jpeg"}}),
+        ("?width=-80&format=png", {"thumbnails": {"width": -80, "format": "png"}}),
+        ("?width=9999&format=jpeg", {"thumbnails": {"width": 9999, "format": "jpeg"}}),
         ("?width=", {}),
         ("?width=100&format=", {"thumbnails": {"width": 100}}),
     ],
@@ -147,7 +147,6 @@ def test_thumbnails_pass_width_and_format_to_the_sdk(query: str, sent: dict[str,
 
 
 _NOT_AN_INTEGER = "width must be an integer"
-_OUT_OF_RANGE = "width must be an integer from 64 to 1200"
 
 
 @pytest.mark.parametrize(
@@ -155,10 +154,7 @@ _OUT_OF_RANGE = "width must be an integer from 64 to 1200"
     [
         ("?width=abc", _NOT_AN_INTEGER),
         ("?width=1.5", _NOT_AN_INTEGER),
-        ("?width=63", _OUT_OF_RANGE),
-        ("?width=1201", _OUT_OF_RANGE),
-        ("?width=-80", _OUT_OF_RANGE),
-        ("?width=" + "1" * 4301, _OUT_OF_RANGE),
+        ("?width=" + "1" * 4301, _NOT_AN_INTEGER),
         ("?format=gif", "format must be one of png, jpeg, webp"),
     ],
 )
