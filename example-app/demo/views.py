@@ -16,7 +16,7 @@ from django.http import (
     JsonResponse,
     StreamingHttpResponse,
 )
-from poli_page import RenderInput, ThumbnailOptions
+from poli_page import BadRequestError, RenderInput, ThumbnailOptions
 from poli_page.fs import render_to_file as sdk_render_to_file
 
 from django_poli_page import client
@@ -36,7 +36,6 @@ DEFAULT_NAME = "SDK Demo"
 
 THUMBNAIL_WIDTH_RANGE = range(64, 1201)
 THUMBNAIL_FORMATS = ("png", "jpeg", "webp")
-DEFAULT_THUMBNAIL_WIDTH = 240
 
 
 def _render_input(request: HttpRequest) -> RenderInput:
@@ -132,19 +131,29 @@ def _error(message: str, status: int) -> JsonResponse:
     return JsonResponse({"error": message}, status=status)
 
 
+def _invalid(message: str) -> BadRequestError:
+    """The API's own 400 for a bad parameter, which the error handler answers."""
+    return BadRequestError(message, code="VALIDATION_ERROR", status=400)
+
+
 # Step 6: documents.thumbnails
+# An option the query leaves out is not sent: the API applies its own default.
 def document_thumbnails(request: HttpRequest, doc_id: str) -> JsonResponse:
-    width = request.GET.get("width") or str(DEFAULT_THUMBNAIL_WIDTH)
+    width = request.GET.get("width")
     image_format = request.GET.get("format")
-    if not (width.isdecimal() and len(width) <= 4) or int(width) not in THUMBNAIL_WIDTH_RANGE:
-        return _error(
-            f"width must be an integer from {THUMBNAIL_WIDTH_RANGE.start} "
-            f"to {THUMBNAIL_WIDTH_RANGE.stop - 1}",
-            400,
-        )
+    if width:
+        if not width.removeprefix("-").isdecimal():
+            raise _invalid("width must be an integer")
+        if len(width) > 4 or int(width) not in THUMBNAIL_WIDTH_RANGE:
+            raise _invalid(
+                f"width must be an integer from {THUMBNAIL_WIDTH_RANGE.start} "
+                f"to {THUMBNAIL_WIDTH_RANGE.stop - 1}"
+            )
     if image_format and image_format not in THUMBNAIL_FORMATS:
-        return _error(f"format must be one of {', '.join(THUMBNAIL_FORMATS)}", 400)
-    options: ThumbnailOptions = {"width": int(width)}
+        raise _invalid(f"format must be one of {', '.join(THUMBNAIL_FORMATS)}")
+    options: ThumbnailOptions = {}
+    if width:
+        options["width"] = int(width)
     if image_format:
         options["format"] = cast(Literal["png", "jpeg", "webp"], image_format)
     thumbs = client.documents.thumbnails(doc_id, options)

@@ -126,12 +126,12 @@ THUMBNAILS: dict[str, Any] = {
 @pytest.mark.parametrize(
     ("query", "sent"),
     [
-        ("", {"thumbnails": {"width": 240}}),
+        ("", {}),
         ("?width=100", {"thumbnails": {"width": 100}}),
-        ("?format=webp", {"thumbnails": {"width": 240, "format": "webp"}}),
+        ("?format=webp", {"thumbnails": {"format": "webp"}}),
         ("?width=64&format=png", {"thumbnails": {"width": 64, "format": "png"}}),
         ("?width=1200&format=jpeg", {"thumbnails": {"width": 1200, "format": "jpeg"}}),
-        ("?width=", {"thumbnails": {"width": 240}}),
+        ("?width=", {}),
         ("?width=100&format=", {"thumbnails": {"width": 100}}),
     ],
 )
@@ -146,16 +146,33 @@ def test_thumbnails_pass_width_and_format_to_the_sdk(query: str, sent: dict[str,
     assert json.loads(body)[0]["width"] == 100
 
 
+_NOT_AN_INTEGER = "width must be an integer"
+_OUT_OF_RANGE = "width must be an integer from 64 to 1200"
+
+
 @pytest.mark.parametrize(
-    "query",
-    ["?width=63", "?width=1201", "?width=abc", "?width=-80", "?format=gif", "?width=" + "1" * 4301],
+    ("query", "message"),
+    [
+        ("?width=abc", _NOT_AN_INTEGER),
+        ("?width=1.5", _NOT_AN_INTEGER),
+        ("?width=63", _OUT_OF_RANGE),
+        ("?width=1201", _OUT_OF_RANGE),
+        ("?width=-80", _OUT_OF_RANGE),
+        ("?width=" + "1" * 4301, _OUT_OF_RANGE),
+        ("?format=gif", "format must be one of png, jpeg, webp"),
+    ],
 )
-def test_thumbnails_reject_an_invalid_width_or_format(query: str) -> None:
+def test_thumbnails_reject_an_invalid_width_or_format(query: str, message: str) -> None:
     response, body, server = request_django("GET", f"/documents/doc_abc123/thumbnails{query}", [])
 
     assert response.status_code == 400
     assert response["Content-Type"] == "application/json"
-    assert "error" in json.loads(body)
+    assert json.loads(body) == {
+        "code": "VALIDATION_ERROR",
+        "message": message,
+        "status": 400,
+        "requestId": None,
+    }
     assert server.requests == []
 
 
