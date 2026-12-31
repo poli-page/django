@@ -371,7 +371,7 @@ def test_manifest_lists_one_call_per_route() -> None:
         ("Documents", "Thumbnails"),
         ("Documents", "Proof"),
         ("Documents", "Verify"),
-        ("Documents", "Who am I"),
+        ("Identity", "Who am I"),
         ("Documents", "Delete"),
         ("Errors", "Not found"),
     ]
