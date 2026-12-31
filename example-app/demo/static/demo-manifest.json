@@ -105,10 +105,10 @@
       "method": "GET",
       "route": "/documents/{id}/thumbnails",
       "fields": [
-        "width",
+        "shortSide",
         "format"
       ],
-      "code": "options: ThumbnailOptions = {}\nif width:\n    options[\"width\"] = int(width)\nif image_format:\n    options[\"format\"] = cast(Literal[\"png\", \"jpeg\", \"webp\"], image_format)\nthumbs = client.documents.thumbnails(doc_id, options)",
+      "code": "options: ThumbnailOptions = {}\nif short_side:\n    options[\"short_side\"] = int(short_side)\nif image_format:\n    options[\"format\"] = cast(Literal[\"png\", \"jpeg\", \"webp\"], image_format)\nthumbs = client.documents.thumbnails(doc_id, options)",
       "needsDocument": true
     },
     {
@@ -135,7 +135,7 @@
     },
     {
       "id": "auth-whoami",
-      "group": "Documents",
+      "group": "Identity",
       "label": "Who am I",
       "call": "auth.whoami",
       "method": "GET",

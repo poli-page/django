@@ -139,16 +139,16 @@ def _invalid(message: str) -> BadRequestError:
 # Step 6: documents.thumbnails
 # An option the query leaves out is not sent: the API applies its own default.
 def document_thumbnails(request: HttpRequest, doc_id: str) -> JsonResponse:
-    width = request.GET.get("width")
+    short_side = request.GET.get("shortSide")
     image_format = request.GET.get("format")
     # The API owns the bounds. The length: `int` refuses a string of thousands of digits.
-    if width and not re.fullmatch(r"-?[0-9]{1,18}", width):
-        raise _invalid("width must be an integer")
+    if short_side and not re.fullmatch(r"-?[0-9]{1,18}", short_side):
+        raise _invalid("shortSide must be an integer")
     if image_format and image_format not in THUMBNAIL_FORMATS:
         raise _invalid(f"format must be one of {', '.join(THUMBNAIL_FORMATS)}")
     options: ThumbnailOptions = {}
-    if width:
-        options["width"] = int(width)
+    if short_side:
+        options["short_side"] = int(short_side)
     if image_format:
         options["format"] = cast(Literal["png", "jpeg", "webp"], image_format)
     thumbs = client.documents.thumbnails(doc_id, options)
