@@ -1,4 +1,5 @@
-"""The demo routes read `project`, `template` and `name` (and the thumbnails `width`/`format`)
+"""The demo routes read `project`, `template` and `name` (and the thumbnails
+`shortSide`/`format`)
 from the query; a call without parameters keeps the default input.
 
 `/` answers the vendored `poli-demo/` page, `/demo-manifest.json` the manifest it reads: each
@@ -127,15 +128,17 @@ THUMBNAILS: dict[str, Any] = {
     ("query", "sent"),
     [
         ("", {}),
-        ("?width=100", {"thumbnails": {"width": 100}}),
+        ("?shortSide=100", {"thumbnails": {"shortSide": 100}}),
         ("?format=webp", {"thumbnails": {"format": "webp"}}),
-        ("?width=-80&format=png", {"thumbnails": {"width": -80, "format": "png"}}),
-        ("?width=9999&format=jpeg", {"thumbnails": {"width": 9999, "format": "jpeg"}}),
-        ("?width=", {}),
-        ("?width=100&format=", {"thumbnails": {"width": 100}}),
+        ("?shortSide=-80&format=png", {"thumbnails": {"shortSide": -80, "format": "png"}}),
+        ("?shortSide=9999&format=jpeg", {"thumbnails": {"shortSide": 9999, "format": "jpeg"}}),
+        ("?shortSide=", {}),
+        # The deprecated `width` is not read.
+        ("?width=100", {}),
+        ("?shortSide=100&format=", {"thumbnails": {"shortSide": 100}}),
     ],
 )
-def test_thumbnails_pass_width_and_format_to_the_sdk(query: str, sent: dict[str, Any]) -> None:
+def test_thumbnails_pass_short_side_and_format_to_the_sdk(query: str, sent: dict[str, Any]) -> None:
     response, body, server = request_django(
         "GET", f"/documents/doc_abc123/thumbnails{query}", [{"status": 200, "json": THUMBNAILS}]
     )
@@ -146,19 +149,19 @@ def test_thumbnails_pass_width_and_format_to_the_sdk(query: str, sent: dict[str,
     assert json.loads(body)[0]["width"] == 100
 
 
-_NOT_AN_INTEGER = "width must be an integer"
+_NOT_AN_INTEGER = "shortSide must be an integer"
 
 
 @pytest.mark.parametrize(
     ("query", "message"),
     [
-        ("?width=abc", _NOT_AN_INTEGER),
-        ("?width=1.5", _NOT_AN_INTEGER),
-        ("?width=" + "1" * 4301, _NOT_AN_INTEGER),
+        ("?shortSide=abc", _NOT_AN_INTEGER),
+        ("?shortSide=1.5", _NOT_AN_INTEGER),
+        ("?shortSide=" + "1" * 4301, _NOT_AN_INTEGER),
         ("?format=gif", "format must be one of png, jpeg, webp"),
     ],
 )
-def test_thumbnails_reject_an_invalid_width_or_format(query: str, message: str) -> None:
+def test_thumbnails_reject_an_invalid_short_side_or_format(query: str, message: str) -> None:
     response, body, server = request_django("GET", f"/documents/doc_abc123/thumbnails{query}", [])
 
     assert response.status_code == 400
