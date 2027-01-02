@@ -96,7 +96,7 @@ requires-dist = [
     { name = "django-stubs", extras = ["compatible-mypy"], marker = "extra == 'dev'", specifier = ">=5.0" },
     { name = "mypy", marker = "extra == 'dev'", specifier = ">=1.10" },
     { name = "packaging", marker = "extra == 'dev'", specifier = ">=24" },
-    { name = "poli-page", git = "https://github.com/poli-page/sdk-python?rev=93251d9a40e5fe9347f2d2289429a6fe1e7bc0c1" },
+    { name = "poli-page", git = "https://github.com/poli-page/sdk-python?rev=2d7b3640eecaf7b9e981350d2c802e11ee32b8b5" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=8" },
     { name = "pytest-cov", marker = "extra == 'dev'", specifier = ">=5" },
     { name = "pytest-django", marker = "extra == 'dev'", specifier = ">=4.8" },
@@ -128,7 +128,7 @@ dev = [
 requires-dist = [
     { name = "django", specifier = ">=5.0" },
     { name = "django-poli-page", editable = "../" },
-    { name = "poli-page", git = "https://github.com/poli-page/sdk-python?rev=93251d9a40e5fe9347f2d2289429a6fe1e7bc0c1" },
+    { name = "poli-page", git = "https://github.com/poli-page/sdk-python?rev=2d7b3640eecaf7b9e981350d2c802e11ee32b8b5" },
 ]
 
 [package.metadata.requires-dev]
@@ -213,7 +213,7 @@ wheels = [
 [[package]]
 name = "poli-page"
 version = "0.33.0"
-source = { git = "https://github.com/poli-page/sdk-python?rev=93251d9a40e5fe9347f2d2289429a6fe1e7bc0c1#93251d9a40e5fe9347f2d2289429a6fe1e7bc0c1" }
+source = { git = "https://github.com/poli-page/sdk-python?rev=2d7b3640eecaf7b9e981350d2c802e11ee32b8b5#2d7b3640eecaf7b9e981350d2c802e11ee32b8b5" }
 dependencies = [
     { name = "httpx" },
 ]
