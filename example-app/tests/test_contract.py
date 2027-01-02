@@ -20,9 +20,10 @@ selects some cases either deselects it (`-k`) or has it report the others (`--lf
 
 The contract repo's `check-consumer.py`, downloaded with `curl` at the commit
 `api-contract.pin` names, also checks that the calls of the demo manifest are the contract's
-`implDemo`, plus `render_to_file` and the error one, both ways. Its `docs` command checks that
-`README.md` and the docs site each name every `implDemo` route, and that an `api-contract.pin`
-moved since the last release has a `CHANGELOG.md` entry.
+`implDemo`, plus `render_to_file` and the error one, both ways, with the same group and fields,
+and that the demo kit under `demo/static/poli-demo/` has that commit's files. Its `docs` command
+checks that `README.md` and the docs site each name every `implDemo` route, and that an
+`api-contract.pin` moved since the last release has a `CHANGELOG.md` entry.
 
 Locally, from `example-app/`: `POLI_CONTRACT=/path/to/contract.json uv run pytest`. Without
 it the module fails.
